@@ -1,0 +1,24 @@
+# Hand-written contract. One file per URL path in paths/, components by topic in
+# schemas/. The service serves only the operations tagged `agent`, as
+# openapi.json. The tag limits what an agent discovers. It is not access control.
+openapi: 3.0.3
+info:
+  title: Kura release indexer
+  version: v1
+  description: |-
+    REST API of the Kura release indexer, an index of anime releases and a work
+    queue for an external matcher.
+
+    This document lists only the operations meant for agents. The service has
+    more routes.
+
+    A release is identified by its infohash, the v1 btih as 40 lower-case hex
+    digits. A ref names the series a release was matched to, as an opaque
+    provider:id string such as tvdb:370070.
+paths:
+  /api/releases/v1:
+    $ref: paths/releases.yaml
+  /api/releases/v1/queue/claim:
+    $ref: paths/queue_claim.yaml
+  /api/releases/v1/queue/submit:
+    $ref: paths/queue_submit.yaml

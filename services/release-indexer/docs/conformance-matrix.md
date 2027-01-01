@@ -49,6 +49,7 @@ go test -tags=conformance ./...
 | Cursor binding round-trip and rejection across ref, path, status set, and confidence ceiling | `internal/cursor` `TestEncodeDecode*`, `TestDecode*` (unit) |
 | List/status request validation at the dispatch seam: closed status vocabulary, `(0,1]` confidence range, the `since` conflict, the narrower set-status target vocabulary, filter and ref forwarding, and the ref-rule error kinds | `internal/dispatch` `TestListReleases*`, `TestSetStatus*`, `TestErrorKind*` (unit) |
 | `GET /api/releases/v1` query parsing for `status`/`maxConfidence` and their `400`s, and `matchStatus` on every rendered row | `internal/rest` `TestListReleases*` (unit) |
+| OpenAPI contract: handler responses against the schemas, the served document with its exact operations, and `503` and one warning without it | `internal/rest` `TestOpenAPI_*`, `internal/rest/openapi` `TestBundle_*`, `TestGenerate_*` (unit) |
 
 The real-binary smoke test covers startup migrations, `/healthz`, `/api/releases/v1/ingest`,
 `/api/releases/v1/{infohash}/magnet` (including its pre-match `409 not_matched` gate), `/api/releases/v1/{infohash}`, `/api/releases/v1/queue/claim`, `/api/releases/v1/queue/submit`, `/api/releases/v1/queue/stats`

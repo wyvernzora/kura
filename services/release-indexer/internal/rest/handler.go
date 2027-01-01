@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 
@@ -26,6 +27,7 @@ type Handler struct {
 	metrics  *metrics.Metrics
 	logger   *slog.Logger
 	crawlers map[string]ChunkCrawler
+	openAPI  fs.FS
 }
 
 type ingestStats interface {
@@ -48,12 +50,15 @@ func NewWithMetricsAndLogger(s store.Store, m *metrics.Metrics, logger *slog.Log
 		metrics:  m,
 		logger:   logger,
 		crawlers: make(map[string]ChunkCrawler),
+		openAPI:  generatedOpenAPI,
 	}
+	h.warnMissingOpenAPI()
 	mux := http.NewServeMux()
-	// Literal segments outrank the {infohash} wildcard, so the queue
-	// routes are unreachable-by-accident even though they sit at the
-	// same depth as the per-release ones.
+	// Literal segments outrank the {infohash} wildcard, so the queue and
+	// contract routes are unreachable-by-accident even though they sit at
+	// the same depth as the per-release ones.
 	mux.HandleFunc("/api/releases/v1", h.handleListReleases)
+	mux.HandleFunc("/api/releases/v1/openapi.json", h.handleOpenAPI)
 	mux.HandleFunc("/api/releases/v1/ingest", h.handleIngest)
 	mux.HandleFunc("/api/releases/v1/sources/{source}/crawl", h.handleSourceCrawl)
 	mux.HandleFunc("/api/releases/v1/queue/claim", h.handleClaim)

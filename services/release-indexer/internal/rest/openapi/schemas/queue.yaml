@@ -1,0 +1,132 @@
+ClaimRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    limit:
+      type: integer
+      default: 1
+      description: Most releases to lease. 0 or less means 1. Values above 500 are clamped to 500.
+    leaseSeconds:
+      type: integer
+      default: 300
+      maximum: 9223372036
+      description: How long the lease lasts. 0 or less means 300.
+
+ClaimResponse:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/Claim"
+
+Claim:
+  type: object
+  required: [infohash, claimToken, attemptCount, leaseExpiresAt, rawItems, precedents]
+  properties:
+    infohash:
+      $ref: "releases.yaml#/Infohash"
+    claimToken:
+      type: integer
+      format: int64
+      description: Send it back with the verdict.
+    attemptCount:
+      type: integer
+      description: >-
+        Number of accepted unmatched verdicts. Restarts at 0 when an operator
+        requeues the release.
+    leaseExpiresAt:
+      type: string
+      format: date-time
+    rawItems:
+      type: array
+      description: The source postings of the release.
+      items:
+        $ref: "#/RawItem"
+    precedents:
+      type: array
+      description: >-
+        Up to three matched or suppressed releases with the most similar titles.
+        There is no minimum similarity.
+      items:
+        $ref: "#/Precedent"
+
+RawItem:
+  type: object
+  required: [id, source, sourceId, title, url, publishedAt]
+  properties:
+    id:
+      type: integer
+      format: int64
+    source:
+      type: string
+      description: Name of the source, for example dmhy.
+    sourceId:
+      type: string
+    title:
+      type: string
+    url:
+      type: string
+      nullable: true
+    publishedAt:
+      type: string
+      format: date-time
+
+Precedent:
+  type: object
+  required: [infohash, title, matchStatus, ref, reason, similarity, publishedAt]
+  properties:
+    infohash:
+      $ref: "releases.yaml#/Infohash"
+    title:
+      type: string
+    matchStatus:
+      $ref: "releases.yaml#/MatchStatus"
+    ref:
+      type: string
+      nullable: true
+      description: null unless matchStatus is matched.
+    reason:
+      type: string
+      nullable: true
+      description: The reason recorded with the verdict. null or empty when it had none.
+    similarity:
+      type: number
+      description: Trigram similarity of the two titles, 0 to 1.
+    publishedAt:
+      type: string
+      format: date-time
+
+SubmitRequest:
+  type: object
+  additionalProperties: false
+  required: [infohash, claimToken, status]
+  properties:
+    infohash:
+      $ref: "releases.yaml#/Infohash"
+    claimToken:
+      type: integer
+      format: int64
+      description: The token the release was claimed with.
+    status:
+      type: string
+      enum: [matched, unmatched, suppressed]
+    ref:
+      type: string
+      description: Series ref, provider:id. Required for matched, ignored otherwise.
+    confidence:
+      type: number
+      description: >-
+        The matcher's score, by convention 0 to 1. The server does not check the
+        range and ignores the score of an unmatched verdict.
+    reason:
+      type: string
+      description: Free text recorded with the verdict.
+
+SubmitResponse:
+  type: object
+  required: [ok]
+  properties:
+    ok:
+      type: boolean

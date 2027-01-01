@@ -1,0 +1,55 @@
+ReleaseList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/Release"
+    nextCursor:
+      type: string
+      description: Present when more releases follow.
+
+Release:
+  type: object
+  required: [infohash, ref, title, sizeBytes, publishedAt, confidence, sources, matchStatus]
+  properties:
+    infohash:
+      $ref: "#/Infohash"
+    ref:
+      type: string
+      description: Ref of the matched series. Empty when there is none.
+    title:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+      nullable: true
+      description: null when unrecorded.
+    publishedAt:
+      type: string
+      format: date-time
+    confidence:
+      type: number
+      nullable: true
+      description: The matcher's score. null when it gave none.
+    sources:
+      type: array
+      description: Names of the sources that posted the release, for example dmhy.
+      items:
+        type: string
+    matchStatus:
+      $ref: "#/MatchStatus"
+
+Infohash:
+  type: string
+  description: v1 btih as 40 lower-case hex digits.
+  pattern: "^[0-9a-f]{40}$"
+
+MatchStatus:
+  type: string
+  description: >-
+    unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to
+    be ignored. exhausted: too many failed attempts. dead: matched, but not
+    downloadable.
+  enum: [unmatched, matched, suppressed, exhausted, dead]

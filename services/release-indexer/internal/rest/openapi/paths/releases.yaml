@@ -1,0 +1,85 @@
+get:
+  operationId: list_releases
+  tags: [releases, agent]
+  description: |-
+    List releases, newest first. Without a status filter only matched releases
+    are returned.
+
+    Narrow to one series with ref, or omit it for recent matches across the
+    whole index. since pages by first-matched time instead of publication time,
+    which is what you want when catching up on what was matched recently. It
+    cannot be combined with status or maxConfidence.
+
+    sizeBytes and confidence are null when unrecorded, which is not the same as
+    zero. Magnets are not included.
+
+    Page with nextCursor. A cursor belongs to the query that produced it: it is
+    bound to ref, to whether since was present, to the set of statuses and to
+    maxConfidence. Send it with the same values. Under different ones it is
+    rejected as invalid_cursor, so when you change any of them, start again
+    without a cursor.
+  parameters:
+    - name: ref
+      in: query
+      description: Series ref, provider:id. Omit it for releases of every series.
+      schema:
+        type: string
+      example: tvdb:370070
+    - name: since
+      in: query
+      description: >-
+        Return only releases first matched after this time, ordered by that
+        time.
+      schema:
+        type: string
+        format: date-time
+      example: "2026-06-24T12:00:00Z"
+    - name: status
+      in: query
+      description: >-
+        Comma-separated match statuses to include. Allowed values: unmatched,
+        matched, suppressed, exhausted, dead. Omitted or empty means matched
+        only. Any other value is rejected. Do not put spaces around the commas.
+      schema:
+        type: string
+      example: exhausted,suppressed
+    - name: maxConfidence
+      in: query
+      description: >-
+        Return only releases with a confidence below this value. Releases
+        without a confidence are excluded.
+      schema:
+        type: number
+        minimum: 0
+        exclusiveMinimum: true
+        maximum: 1
+    - name: limit
+      in: query
+      description: Page size. 0 means the default. Values above 500 are clamped to 500.
+      schema:
+        type: integer
+        minimum: 0
+        default: 50
+    - name: cursor
+      in: query
+      description: Opaque nextCursor of the previous page. Omit it for the first page.
+      schema:
+        type: string
+  responses:
+    "200":
+      description: One page of releases.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/releases.yaml#/ReleaseList"
+    "400":
+      description: >-
+        An invalid parameter or combination (invalid_request), a malformed ref
+        (invalid_ref), or a cursor that is malformed or belongs to another query
+        (invalid_cursor).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

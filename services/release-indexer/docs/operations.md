@@ -12,7 +12,8 @@ KURA_RELEASES_DATABASE_URL=postgres://… \
 ```
 
 One process serves `/api/releases/v1/ingest`, `/api/releases/v1/sources/{source}/crawl`, `/api/releases/v1/{infohash}/magnet`, `/api/releases/v1/{infohash}/status`, `/api/releases/v1/{infohash}`,
-`/api/releases/v1/queue/claim`, `/api/releases/v1/queue/stats`, `/api/releases/v1/queue/submit`, and `/healthz` on
+`/api/releases/v1/queue/claim`, `/api/releases/v1/queue/stats`, `/api/releases/v1/queue/submit`,
+`/api/releases/v1/openapi.json`, and `/healthz` on
 `server.addr`, and runs every enabled source crawler. `/metrics` is served on a
 second listener, `server.metrics_addr`, and is the only thing on it.
 

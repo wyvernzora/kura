@@ -46,6 +46,13 @@ func TestHTTPWrapRecordsRouteAndStatus(t *testing.T) {
 	}
 }
 
+func TestRouteLabelsContractDocument(t *testing.T) {
+	const path = "/api/releases/v1/openapi.json"
+	if got := New("test", "test", fakeQueueStats{}).HTTP.Route(path); got != path {
+		t.Errorf("Route(%s) = %s, want its own label", path, got)
+	}
+}
+
 func TestConstructorsUseIndependentRegistries(t *testing.T) {
 	q := fakeQueueStats{}
 	_ = New("v", "c", q)

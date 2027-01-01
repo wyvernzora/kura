@@ -117,6 +117,7 @@ func New(version, commit string, qs queueStatsProvider) *Metrics {
 			"/metrics":                      "/metrics",
 			"/api/releases/v1":              "/api/releases/v1",
 			"/api/releases/v1/ingest":       "/api/releases/v1/ingest",
+			"/api/releases/v1/openapi.json": "/api/releases/v1/openapi.json",
 			"/api/releases/v1/queue/claim":  "/api/releases/v1/queue/claim",
 			"/api/releases/v1/queue/stats":  "/api/releases/v1/queue/stats",
 			"/api/releases/v1/queue/submit": "/api/releases/v1/queue/submit",

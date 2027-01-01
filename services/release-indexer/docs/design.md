@@ -58,6 +58,7 @@ or matcher attributes exist in this pass.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/releases/v1` | List releases, newest first; matched-only by default, optionally narrowed by ref, match status, or confidence ceiling. |
+| `GET` | `/api/releases/v1/openapi.json` | The OpenAPI contract, agent operations only. |
 | `POST` | `/api/releases/v1/ingest` | Accept a batch of crawler posts. |
 | `POST` | `/api/releases/v1/sources/{source}/crawl` | Consume one count-and-cursor source chunk and ingest it directly (operator backfill). |
 | `GET` | `/api/releases/v1/{infohash}/magnet` | Get the stored magnet URI for one release, only while it is `matched`. |
@@ -159,6 +160,24 @@ opaque cursor binds the status set and the confidence ceiling exactly as it
 binds ref and path, so a cursor replayed under different filters is
 `invalid_cursor` rather than a page of some other result set. Every row carries
 `matchStatus`, since the list is no longer single-status.
+
+### OpenAPI contract
+
+`internal/rest/openapi/` holds the hand-written OpenAPI 3.0.3 contract. It is the
+authority for the routes it covers: listing releases, queue claim, and queue
+submit. `openapi.yaml` lists the URL paths, `paths/` has one file per path, and
+`schemas/` has the components by topic. Tests check handler responses against
+these sources.
+
+The served `openapi.json` holds only the operations with the tag `agent`, which
+the queue operations are not. The service has more routes, and the full contract is
+not served. The tag limits what an agent discovers. It is not access control: every
+route stays reachable for any client that can reach the port.
+
+`make build` and the image build generate the served document in `generated/`, and
+the binary embeds it. It is not committed; `make gen-openapi` builds it alone. A
+binary built without it logs a warning at startup and answers the route with
+`503 server_not_ready`. Everything else works.
 
 ## Source scheduling
 

@@ -20,10 +20,16 @@ GOLANGCI_LINT ?= $(shell if command -v golangci-lint >/dev/null 2>&1; then \
 		fi; \
 	fi)
 
-.PHONY: build check devserver e2e fmt lint test vet smoke hooks
+.PHONY: build check devserver e2e fmt gen-openapi lint test vet smoke hooks
 
-build:
+build: gen-openapi
 	go build -trimpath -ldflags='$(GO_LDFLAGS)' -o bin/kura-release-indexer ./cmd/kura-release-indexer
+
+# gen-openapi generates the OpenAPI document the service embeds from the YAML
+# contract. It is not committed. The generator runs on this host, so a target
+# platform set for the build must not reach it.
+gen-openapi:
+	GOOS= GOARCH= go generate ./internal/rest/openapi
 
 fmt:
 	gofmt -w $(GOFMT_DIRS)
