@@ -72,13 +72,7 @@
 	handle @mcp_v2 {
 		rewrite * /mcp/v2
 		header >Cache-Control "no-store"
-		reverse_proxy 127.0.0.1:8082 {
-			# Loopback-only with a check of the Host, like the bridge. This
-			# server also refuses every foreign Origin, which the bridge does
-			# not. The public origin is foreign to a loopback server.
-			header_up Host localhost
-			header_up -Origin
-		}
+		reverse_proxy 127.0.0.1:8082
 	}
 
 	# Each leaf owns one stable prefix, so routing needs no enumerated

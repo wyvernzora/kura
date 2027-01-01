@@ -27,10 +27,7 @@ storybook-static/
 /services/webui/src/routeTree.gen.ts
 
 # Python tooling
-.venv/
 __pycache__/
-.pytest_cache/
-.ruff_cache/
 
 # Machine-local working dirs and env (session/agent state, scratch notes)
 scratch

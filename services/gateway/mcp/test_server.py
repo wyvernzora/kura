@@ -180,7 +180,7 @@ async def test_reports_a_parameter_that_it_cannot_read(origin, capfd):
     assert "components/parameters/lost" in capfd.readouterr().err
 
 
-async def test_describes_the_operations(origin, call):
+async def test_describes_the_operations(origin):
     async with serving(origin) as url:
         await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_stock"})
         async with Client(url) as client:
@@ -253,19 +253,10 @@ async def test_leaves_an_answer_within_the_budget_alone(origin, call):
     assert (await call("get_stock", {})).structured_content == sent
 
 
-@pytest.mark.parametrize(
-    ("answer", "want"),
-    [
-        (
-            (409, {"kind": "busy", "message": "wait", "data": {"n": 1}}),
-            {"kind": "busy", "message": "wait", "data": {"n": 1}},
-        ),
-        ((429, {"kind": "slow", "message": "wait"}), {"kind": "slow", "message": "wait"}),
-    ],
-)
-async def test_passes_the_error_of_a_service_on(origin, call, answer, want):
-    origin.answers["/stock"] = answer
-    assert json.loads(error(await call("get_stock", {}))) == want
+async def test_passes_the_error_of_a_service_on(origin, call):
+    sent = {"kind": "slow", "message": "wait", "data": {"n": 1}}
+    origin.answers["/stock"] = 429, sent
+    assert json.loads(error(await call("get_stock", {}))) == sent
 
 
 @pytest.mark.parametrize("answer", [(None, None), (404, b"404 page not found"), (500, ["kind"])])

@@ -4,8 +4,6 @@ web/storybook-static
 web/.vite
 bin
 mcp/.venv
-mcp/test_server.py
-**/__pycache__
 **/*.log
 **/*.tsbuildinfo
 Dockerfile

@@ -15,7 +15,6 @@ import httpx2
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError, ValidationError
 from fastmcp.server.middleware import Middleware
-from fastmcp.server.providers import AggregateProvider
 from fastmcp.server.providers.openapi import OpenAPIProvider
 from fastmcp.tools.base import ToolResult
 from jsonschema import Draft202012Validator
@@ -114,7 +113,7 @@ def shape(route, tool):
         tool.annotations = ToolAnnotations(read_only_hint=True)
 
 
-async def load(server, tools, client, apis, loaded):
+async def load(server, client, apis, loaded):
     """Takes over each contract that changed. One that cannot be loaded stays as it was."""
     for name, url in apis.items():
         try:
@@ -128,16 +127,15 @@ async def load(server, tools, client, apis, loaded):
         except Exception as error:  # noqa: BLE001 - whatever is wrong with it, the others go on
             log("WARN", "contract not loaded", api=name, error=f"{type(error).__name__}: {error}"[:500])
     if complete := len(loaded) == len(apis):
-        tools.providers = [loaded[name][1] for name in apis]
+        server.providers = [loaded[name][1] for name in apis]
         server.instructions = "\n\n".join(loaded[name][2] for name in apis)
     return complete
 
 
 async def serve(config):
-    tools = AggregateProvider()
-    server = FastMCP(config["name"], version=os.getenv("KURA_VERSION"), providers=[tools], middleware=[Calls()])
+    server = FastMCP(config["name"], version=os.getenv("KURA_VERSION"), middleware=[Calls()])
     client = httpx2.AsyncClient(base_url=config["origin"], timeout=30, trust_env=False)
-    contracts = server, tools, client, config["contracts"], {}
+    contracts = server, client, config["contracts"], {}
     while not await load(*contracts):
         await asyncio.sleep(RETRY_SECONDS)
 
@@ -153,7 +151,8 @@ async def serve(config):
         port=config["port"],
         path=config["path"],
         stateless_http=True,
-        uvicorn_config={"log_level": "warning", "access_log": False, "timeout_graceful_shutdown": 10},
+        host_origin_protection=False,  # every request comes through the proxy
+        uvicorn_config={"log_level": "warning", "timeout_graceful_shutdown": 10},
     )
     refreshing.cancel()
 
