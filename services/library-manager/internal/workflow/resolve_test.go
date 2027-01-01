@@ -255,8 +255,6 @@ func TestResolveDropsOnlyMissingCandidates(t *testing.T) {
 		{"lone missing", "query", []string{"1"}, map[string]error{"1": provider.ErrNotFound}, nil, 1},
 		{"several transient", "query", []string{"3", "1", "2"}, map[string]error{"3": provider.ErrUnavailable, "1": provider.ErrUnauthorized, "2": context.DeadlineExceeded}, []string{"tvdb:3", "tvdb:1", "tvdb:2"}, 3},
 		{"lone unavailable", "query", []string{"1"}, map[string]error{"1": provider.ErrUnavailable}, []string{"tvdb:1"}, 1},
-		{"lone unauthorized", "query", []string{"1"}, map[string]error{"1": provider.ErrUnauthorized}, []string{"tvdb:1"}, 1},
-		{"lone timeout", "query", []string{"1"}, map[string]error{"1": context.DeadlineExceeded}, []string{"tvdb:1"}, 1},
 		{"exact id", "tvdb:1", nil, nil, []string{"tvdb:1"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -294,55 +292,44 @@ func TestResolveDropsOnlyMissingCandidates(t *testing.T) {
 	}
 }
 
-// stalledSource blocks each detail fetch until its context ends.
-type stalledSource struct {
+// cancellingSource cancels the caller's context during the detail fetches.
+type cancellingSource struct {
 	lookupSource
-	entered  chan struct{}
+	cancel   context.CancelFunc
 	returned atomic.Int32
 }
 
-func (s *stalledSource) GetSeriesSummary(ctx context.Context, _ string) (provider.SeriesSummary, error) {
-	s.entered <- struct{}{}
+func (s *cancellingSource) GetSeriesSummary(ctx context.Context, _ string) (provider.SeriesSummary, error) {
+	s.cancel()
 	<-ctx.Done()
 	s.returned.Add(1)
 	return provider.SeriesSummary{}, ctx.Err()
 }
 
+// TestResolveKeepsCandidatesWhenCancelledDuringLookup runs in virtual time,
+// so any wait after the cancellation shows as elapsed time.
 func TestResolveKeepsCandidatesWhenCancelledDuringLookup(t *testing.T) {
-	source := &stalledSource{lookupSource: lookupSource{ids: []string{"1", "2"}}, entered: make(chan struct{}, 2)}
-	deps := workflow.Deps{
-		Provider: workflow.NewProviderFactory(func() (provider.Source, error) { return source, nil }),
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() {
-		<-source.entered
-		<-source.entered
-		cancel()
-	}()
-
-	done := make(chan struct{})
-	var candidates int
-	var err error
-	go func() {
-		defer close(done)
-		out, resolveErr := workflow.Resolve(ctx, deps, workflow.ResolveInput{Terms: []string{"query"}})
-		candidates, err = len(out.Candidates), resolveErr
-	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Resolve did not return after its context was cancelled")
-	}
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if candidates != 2 {
-		t.Errorf("candidates = %d, want 2", candidates)
-	}
-	if got := source.returned.Load(); got != 2 {
-		t.Errorf("finished lookups = %d, want 2", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		source := &cancellingSource{lookupSource: lookupSource{ids: []string{"1", "2"}}, cancel: cancel}
+		deps := workflow.Deps{
+			Provider: workflow.NewProviderFactory(func() (provider.Source, error) { return source, nil }),
+		}
+		start := time.Now()
+		out, err := workflow.Resolve(ctx, deps, workflow.ResolveInput{Terms: []string{"query"}})
+		if err != nil {
+			t.Fatalf("Resolve: %v", err)
+		}
+		if elapsed := time.Since(start); elapsed != 0 {
+			t.Errorf("Resolve returned %s after the cancellation, want at once", elapsed)
+		}
+		if len(out.Candidates) != 2 {
+			t.Errorf("candidates = %d, want 2", len(out.Candidates))
+		}
+		if got := source.returned.Load(); got != 2 {
+			t.Errorf("finished lookups = %d, want 2", got)
+		}
+	})
 }
 
 // TestResolveBoundsLookupPhase runs in virtual time. A stalled lookup takes

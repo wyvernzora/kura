@@ -75,7 +75,7 @@ export type Candidate = {
     evidence?: Array<Evidence>;
     firstAired?: string;
     /**
-     * Usually present. Absent when the provider lists none or its lookup failed.
+     * Best effort, may be missing.
      */
     genres?: Array<string>;
     originalCountry?: string;
@@ -612,7 +612,7 @@ export type ResetResult = {
 
 export type Resolution = {
     /**
-     * Matches, best first, without those the provider has deleted. Empty when none is left. More than one means the terms are ambiguous and the caller has to pick.
+     * Matches, best first, without those the provider confirms as deleted. That check is best effort: a match stays if its check failed or timed out. Empty when none is left. More than one means the terms are ambiguous and the caller has to pick.
      */
     candidates: Array<Candidate>;
 };
