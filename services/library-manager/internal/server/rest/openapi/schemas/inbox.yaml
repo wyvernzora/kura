@@ -18,9 +18,7 @@ InboxList:
       description: Number of entries that were cut.
     hint:
       type: array
-      description: >-
-        Ways to narrow a truncated listing. The text calls the name_glob
-        parameter nameGlob.
+      description: Ways to narrow a truncated listing.
       items:
         type: string
 

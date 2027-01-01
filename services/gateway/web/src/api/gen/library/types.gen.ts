@@ -202,7 +202,7 @@ export type InboxList = {
      */
     entries: Array<InboxEntry>;
     /**
-     * Ways to narrow a truncated listing. The text calls the name_glob parameter nameGlob.
+     * Ways to narrow a truncated listing.
      */
     hint?: Array<string>;
     /**

@@ -144,7 +144,7 @@ func inboxListHint(in InboxListInput) []string {
 		hints = append(hints, "set recursive=true with depth to walk subtrees")
 	}
 	if in.NameGlob == "" {
-		hints = append(hints, `add nameGlob="*.mkv" (or similar) to filter by extension`)
+		hints = append(hints, `filter by a name glob such as "*.mkv"`)
 	}
 	if in.Kind == "" {
 		hints = append(hints, `add kind="file" or kind="dir" to restrict by entry type`)
