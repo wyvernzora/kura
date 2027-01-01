@@ -187,6 +187,7 @@ async def test_describes_the_operations(origin, call):
             tools = {tool.name: tool for tool in await client.list_tools()}
             assert client.instructions == "About the shop.\n\nAbout the stock."
     assert [tool.output_schema for tool in tools.values()] == [None] * 3
+    assert [tool.input_schema.get("additionalProperties") for tool in tools.values()] == [False] * 3
     assert tools["get_fruit"].annotations.read_only_hint is True
     assert tools["order_fruit"].annotations is None
 

@@ -109,6 +109,7 @@ class Calls(Middleware):
 
 def shape(route, tool):
     tool.output_schema = None
+    tool.parameters["additionalProperties"] = False
     if route.method == "GET":
         tool.annotations = ToolAnnotations(read_only_hint=True)
 
