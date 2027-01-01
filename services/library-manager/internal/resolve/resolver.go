@@ -94,7 +94,12 @@ func (r *Resolver) Resolve(ctx context.Context, q selector.Selector) (Resolution
 		results = append(results, *result)
 	}
 	slices.SortFunc(results, compareResults)
-	return Resolution{Results: results}, nil
+	return Resolution{
+		Results: results,
+		Authoritative: slices.ContainsFunc(matched, func(m matchedTerm) bool {
+			return m.strategy.Authoritative()
+		}),
+	}, nil
 }
 
 func nonEmptyTerms(terms []selector.Term) []selector.Term {

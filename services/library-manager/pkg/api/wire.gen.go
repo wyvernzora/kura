@@ -78,7 +78,7 @@ type Candidate struct {
 	Evidence   []Evidence `json:"evidence,omitempty"`
 	FirstAired string     `json:"firstAired,omitempty"`
 
-	// Genres Usually present only when there is more than one candidate.
+	// Genres Usually present. Absent when the provider lists none or its lookup failed.
 	Genres             []string `json:"genres,omitempty"`
 	OriginalCountry    string   `json:"originalCountry,omitempty"`
 	OriginalLanguage   string   `json:"originalLanguage,omitempty"`
@@ -543,7 +543,7 @@ type ResetResult struct {
 
 // Resolution defines model for Resolution.
 type Resolution struct {
-	// Candidates Matches, best first. Empty when nothing matched. More than one means the terms are ambiguous and the caller has to pick.
+	// Candidates Matches, best first, without those the provider has deleted. Empty when none is left. More than one means the terms are ambiguous and the caller has to pick.
 	Candidates []Candidate `json:"candidates"`
 }
 

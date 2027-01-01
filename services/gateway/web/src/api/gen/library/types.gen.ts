@@ -75,7 +75,7 @@ export type Candidate = {
     evidence?: Array<Evidence>;
     firstAired?: string;
     /**
-     * Usually present only when there is more than one candidate.
+     * Usually present. Absent when the provider lists none or its lookup failed.
      */
     genres?: Array<string>;
     originalCountry?: string;
@@ -612,7 +612,7 @@ export type ResetResult = {
 
 export type Resolution = {
     /**
-     * Matches, best first. Empty when nothing matched. More than one means the terms are ambiguous and the caller has to pick.
+     * Matches, best first, without those the provider has deleted. Empty when none is left. More than one means the terms are ambiguous and the caller has to pick.
      */
     candidates: Array<Candidate>;
 };

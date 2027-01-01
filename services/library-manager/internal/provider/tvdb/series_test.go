@@ -2,8 +2,12 @@ package tvdb
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/provider"
@@ -274,5 +278,62 @@ func TestNormalizeSeriesSummaryNormalizesProviderTitlesToNFC(t *testing.T) {
 	}
 	if summary.CanonicalTitle.String() != want {
 		t.Fatalf("CanonicalTitle = %q, want %q", summary.CanonicalTitle, want)
+	}
+}
+
+// TestGetSeriesSummaryReportsOnlyA404AsNotFound guards resolve, which drops
+// a candidate on provider.ErrNotFound and keeps it on any other error.
+func TestGetSeriesSummaryReportsOnlyA404AsNotFound(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int // 0 stalls until the client gives up
+		want   error
+	}{
+		{"404", http.StatusNotFound, provider.ErrNotFound},
+		{"429", http.StatusTooManyRequests, provider.ErrUnavailable},
+		{"503", http.StatusServiceUnavailable, provider.ErrUnavailable},
+		{"client timeout", 0, provider.ErrUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var reached atomic.Bool
+			mux := http.NewServeMux()
+			mux.HandleFunc("/login", func(w http.ResponseWriter, _ *http.Request) {
+				writeJSON(t, w, map[string]any{"data": map[string]any{"token": "token"}})
+			})
+			mux.HandleFunc("/series/1/extended", func(w http.ResponseWriter, r *http.Request) {
+				reached.Store(true)
+				if tc.status == 0 {
+					<-r.Context().Done()
+					return
+				}
+				w.WriteHeader(tc.status)
+			})
+			// A real server: the in-process one does not honor client timeouts.
+			server := httptest.NewServer(mux)
+			defer server.Close()
+
+			httpClient := server.Client()
+			p, err := New("test-key", Options{BaseURL: server.URL, HTTPClient: httpClient})
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			if _, err := p.client.token(context.Background()); err != nil {
+				t.Fatalf("token: %v", err)
+			}
+			if tc.status == 0 {
+				httpClient.Timeout = 250 * time.Millisecond
+			}
+
+			_, err = p.GetSeriesSummary(context.Background(), "1")
+			if !reached.Load() {
+				t.Fatalf("summary endpoint not reached, error = %v", err)
+			}
+			if !errors.Is(err, tc.want) {
+				t.Errorf("error = %v, want %v", err, tc.want)
+			}
+			if got, want := errors.Is(err, provider.ErrNotFound), tc.want == provider.ErrNotFound; got != want {
+				t.Errorf("is ErrNotFound = %t, want %t", got, want)
+			}
+		})
 	}
 }
