@@ -136,9 +136,10 @@ forward, a rollback changes it back. In both directions:
   tool list until they ask again. `/mcp/v2` refuses a call with the other name.
 - A job keeps its ID. If a lookup is refused, repeat it with the other argument
   name. Do not start another job.
-- The restart of the library interrupts a job that is still running. Its ID then
-  reports `failed`, but some of its work may be done. Read the series before you
-  start anything again.
+- The restart of the library interrupts a job that is still running. Look up its
+  ID to learn the outcome: it can report `failed`, or `succeeded` with the
+  remaining files of a stage skipped. Rarely, the ID is unknown. Part of the work
+  may be done in each case. Read the series before you start anything again.
 - The `route` label of `kura_library_http_*` changes between
   `/api/library/v1/jobs/{job}` and `/api/library/v1/jobs/{jobId}`, and the same
   for `/stream` below them. Queries over the change must match both, for example
