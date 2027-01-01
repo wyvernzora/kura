@@ -93,13 +93,21 @@ from the provider.
 Overwriting a tracked series' metadata is deliberately not available here; that
 remains operator work through the CLI or REST.`
 
+// docBusy ends the description of every tool that submits a job. Each tool adds
+// its own last step: once the other job has ended, an apply token is usually
+// stale.
+const docBusy = `
+
+A busy error with data.existing means nothing was started: poll get_job with
+data.existing.jobId until it ends, then `
+
 const docScanSeries = `Scan a series directory for episode media. Asynchronous.
 
 Records recognized files against episode slots and refreshes changed facts.
 refresh re-probes media even when size and modification time are unchanged;
 metadataOnly skips the filesystem walk and refreshes provider data only.
 
-Returns a jobId. Poll get_job, then read the result through get_series.`
+Returns a jobId. Poll get_job, then read the result through get_series.` + docBusy + `call again.`
 
 const docStageMedia = `Stage media, trash, or extras for a series. Asynchronous.
 
@@ -107,7 +115,7 @@ Staging records intent; nothing moves on disk until a reconcile is planned and
 applied. Media paths are inbox: or series: selectors exactly as returned by
 list_inbox or get_series.
 
-Returns a jobId. Poll get_job, then plan a reconcile to see what would move.`
+Returns a jobId. Poll get_job, then plan a reconcile to see what would move.` + docBusy + `call again.`
 
 const docResetStaging = `Drop staged records from a series.
 
@@ -129,11 +137,12 @@ apply_series_reconcile; an empty plan means there is nothing to do.`
 
 const docApplyReconcile = `Apply a reconcile plan. Asynchronous.
 
-Executes exactly the plan the token describes — the token is a snapshot hash,
-so a library that changed since planning is rejected rather than partially
-applied. A spent token cannot be reused.
+Executes exactly the plan the token describes. The token covers the series
+metadata, not the files: an apply is rejected if the metadata changed since
+planning, but a file that changed can still stop it part-way. A spent token
+cannot be reused.
 
-Moves media and places replaced files in trash. Returns a jobId; poll get_job.`
+Moves media and places replaced files in trash. Returns a jobId; poll get_job.` + docBusy + `plan again and show the new plan.`
 
 const docGetJob = `Get the state of an asynchronous job.
 
