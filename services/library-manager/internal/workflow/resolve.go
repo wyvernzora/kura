@@ -2,9 +2,11 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -41,19 +43,14 @@ func Resolve(ctx context.Context, deps Deps, in ResolveInput) (api.Resolution, e
 		progress.Failure(ctx, "resolve", "Failed to resolve series", 0, 0)
 		return api.Resolution{}, err
 	}
-	// Search results carry no genres or artwork on TVDB (search endpoint
-	// omits them). Enrich ambiguous results with a parallel detail fetch
-	// so the agent can tell an anime adaptation from a live-action one
-	// and UI surfaces can show candidate posters. Single-match results
-	// skip the round-trip — no disambiguation needed.
-	//
-	// ponytail: singleton resolve shows placeholder art; drop the >1 gate
-	// if posters are wanted on unique matches too.
+	// TVDB search still returns series that TVDB has deleted, and lacks
+	// genres. A parallel detail fetch finds the deleted ones and lets the
+	// agent tell an anime adaptation from a live-action one. An exact ref
+	// skips it: the resolver has already fetched that record.
 	var enriched map[string]enrichment
-	if len(res.Results) > 1 {
+	if !res.Authoritative {
 		enriched = enrichCandidates(ctx, source, res.Results)
 	}
-	progress.Success(ctx, "resolve", "Resolved series", len(res.Results))
 
 	out := api.Resolution{
 		Candidates: make([]api.Candidate, 0, len(res.Results)),
@@ -65,6 +62,9 @@ func Resolve(ctx context.Context, deps Deps, in ResolveInput) (api.Resolution, e
 		// fallback for the rare record with no search image.
 		poster := r.Summary.Poster
 		if got, ok := enriched[r.Summary.MetadataRef.String()]; ok {
+			if got.missing {
+				continue
+			}
 			genres = got.genres
 			if poster.URL == "" {
 				poster = provider.Artwork{URL: got.posterURL, ThumbnailURL: got.posterThumb}
@@ -72,12 +72,14 @@ func Resolve(ctx context.Context, deps Deps, in ResolveInput) (api.Resolution, e
 		}
 		out.Candidates = append(out.Candidates, candidateFrom(r, genres, poster))
 	}
+	progress.Success(ctx, "resolve", "Resolved series", len(out.Candidates))
 	return out, nil
 }
 
 // enrichment holds the per-candidate facts pulled from a detail fetch
 // that the lightweight search result lacks.
 type enrichment struct {
+	missing     bool // the provider confirmed that the series is gone
 	genres      []string
 	posterURL   string
 	posterThumb string
@@ -110,24 +112,34 @@ func candidateFrom(r resolve.Result, genres []string, poster provider.Artwork) a
 	}
 }
 
+// lookupBudget bounds all detail lookups of one Resolve together. It is a
+// policy choice that leaves room below the gateway's 30 s request limit, not
+// a measured latency.
+const lookupBudget = 10 * time.Second
+
 // enrichCandidates pulls per-candidate genres and poster art in parallel
 // via source.GetSeriesSummary — one upstream request per candidate, not
-// the full episode spine. Failures per-candidate fall back to no
+// the full episode spine. ErrNotFound marks the candidate as missing. Any
+// other failure, and a lookup that lookupBudget cuts off, falls back to no
 // enrichment (best-effort, never breaks the resolve).
 func enrichCandidates(ctx context.Context, source provider.Source, results []resolve.Result) map[string]enrichment {
 	out := make(map[string]enrichment, len(results))
 	var mu sync.Mutex
-	g, gctx := errgroup.WithContext(ctx)
+	ctx, cancel := context.WithTimeout(ctx, lookupBudget)
+	defer cancel()
+	var g errgroup.Group
 	g.SetLimit(8)
 	for _, r := range results {
 		ref := r.Summary.MetadataRef
 		g.Go(func() error {
-			summary, err := source.GetSeriesSummary(gctx, ref.ID())
-			if err != nil {
+			summary, err := source.GetSeriesSummary(ctx, ref.ID())
+			missing := errors.Is(err, provider.ErrNotFound)
+			if err != nil && !missing {
 				return nil
 			}
 			mu.Lock()
 			out[ref.String()] = enrichment{
+				missing:     missing,
 				genres:      append([]string(nil), summary.Genres...),
 				posterURL:   summary.Poster.URL,
 				posterThumb: summary.Poster.ThumbnailURL,

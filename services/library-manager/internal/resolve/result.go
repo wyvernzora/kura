@@ -6,6 +6,9 @@ import "github.com/wyvernzora/kura/services/library-manager/internal/provider"
 // result cardinality: zero is not found, one is resolved, many is unresolved.
 type Resolution struct {
 	Results []Result
+	// Authoritative reports that the term named one exact series, whose
+	// full record the strategy has already fetched.
+	Authoritative bool
 }
 
 // Result is one metadata candidate with all evidence supporting it.

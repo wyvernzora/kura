@@ -30,6 +30,7 @@ func run() error {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("POST /login", login)
+	mux.HandleFunc("GET /search", search)
 	mux.HandleFunc("GET /series/12345/extended", series)
 	mux.HandleFunc("GET /series/12345/episodes/default", episodes)
 	mux.HandleFunc("GET /topics/list/sort_id/2/page/{page}", dmhy)
@@ -64,6 +65,27 @@ func login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status": "success",
 		"data":   map[string]any{"token": "product-e2e-token"},
+	})
+}
+
+// search finds a deleted series ahead of the live one. 99999 has no detail
+// route, so the mux answers 404 for it, as TVDB does for a deleted series.
+func search(w http.ResponseWriter, r *http.Request) {
+	if !authorized(r) {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"status": "failure"})
+		return
+	}
+	const title = "Deleted Candidate Fixture"
+	if r.URL.Query().Get("query") != title {
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "success",
+		"data": []map[string]any{
+			{"tvdb_id": "99999", "name": title, "type": "series"},
+			{"tvdb_id": "12345", "name": title, "type": "series"},
+		},
 	})
 }
 
