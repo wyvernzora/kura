@@ -419,11 +419,10 @@ async function executeSeries(this: IExecuteFunctions): Promise<INodeExecutionDat
 
 	if (operation === 'scanAll') {
 		// Library-wide, so it runs once per node execution rather than once
-		// per item: fanning it out over N input items would submit N library
-		// scans. The server does not reject those — same-kind submissions
-		// join the running job, and a cross-kind collision (a concurrent
-		// reindex) acks 202 with an empty job id — so the single submission
-		// here is what keeps the behaviour well defined.
+		// per item: fanning it out over N input items would run N library
+		// scans. An identical scan that is already running is joined; any
+		// other running library-wide job (a reindex, or a scan with other
+		// options) answers 409 busy, which fails the node.
 		const body: IDataObject = {
 			metadataOnly: this.getNodeParameter('metadataOnly', 0) as boolean,
 			refresh: this.getNodeParameter('refresh', 0) as boolean,
