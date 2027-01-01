@@ -102,7 +102,9 @@ hatch rather than a supported client path.
 
 ## Why the gateway can go out early
 
-The gateway tolerates release-indexer being absent. Before it is scaled up:
+The gateway tolerates release-indexer being absent. This holds for the web UI,
+REST and the native MCP endpoint, `/mcp/v1`. Before release-indexer is scaled
+up:
 
 - the web UI and library REST stay usable;
 - the library MCP tools stay usable;
@@ -112,6 +114,41 @@ The gateway tolerates release-indexer being absent. Before it is scaled up:
   capability does not exist;
 - release operations start succeeding when release-indexer becomes healthy,
   with no gateway restart.
+
+`/mcp/v2` is different. After each start it needs the contracts of both
+services once before it serves; until then it answers `backend_unavailable`. It
+then keeps its tools through a later outage of either service.
+
+## Clients that use UTCP directly
+
+A client that uses UTCP directly must itself refuse arguments that the contract
+does not list, as `/mcp/v2` does for its clients. The contract that the services
+serve is filtered for agents, which limits discovery only: REST accepts more.
+
+## When the job argument changes its name
+
+The path parameter of `get_job` is `job` in the contract of older library
+versions and `jobId` in the current one. A rollout of the library changes it
+forward, a rollback changes it back. In both directions:
+
+- Clients of the contract (`/mcp/v2`, UTCP) must discover the tools again.
+  `/mcp/v2` reads the contract every 30 seconds, but its clients keep the old
+  tool list until they ask again. `/mcp/v2` refuses a call with the other name.
+- A job keeps its ID. If a lookup is refused, repeat it with the other argument
+  name. Do not start another job.
+- The restart of the library interrupts a job that is still running. Its ID then
+  reports `failed`, but some of its work may be done. Read the series before you
+  start anything again.
+- The `route` label of `kura_library_http_*` changes between
+  `/api/library/v1/jobs/{job}` and `/api/library/v1/jobs/{jobId}`, and the same
+  for `/stream` below them. Queries over the change must match both, for example
+  with `route=~"/api/library/v1/jobs/[{]job(Id)?[}].*"`.
+
+Concrete REST URLs, the CLI, the native MCP endpoint (already `jobId`) and the
+n8n nodes do not change.
+
+A library version that serves no contract at all leaves `/mcp/v2` with the last
+tools it read, or without any if the gateway starts while that version runs.
 
 ## Configuration the deployment must supply
 
