@@ -1,0 +1,15 @@
+# The MCP server that is built from OpenAPI contracts. Part of the image, like
+# the Caddyfile: the addresses are those of the processes in the container.
+name = "kura"
+
+# Loopback only. Caddy forwards the path to it.
+port = 8082
+path = "/mcp/v2"
+
+# Contracts and calls go through Caddy, so a service that is down answers with
+# the error envelope of the gateway.
+origin = "http://127.0.0.1:8080"
+
+[contracts]
+library = "/api/library/v1/openapi.json"
+releases = "/api/releases/v1/openapi.json"
