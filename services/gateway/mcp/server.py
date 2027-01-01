@@ -32,8 +32,9 @@ RETRY_SECONDS = 5
 REFRESH_SECONDS = 30
 BUDGET = 128 << 10
 OMITTED = (
-    "Too large: each omittedBytes stands for a value left out. Repeat the same request narrowed, for example "
-    "with a filter or a smaller page, before you follow a cursor."
+    "This answer is incomplete: each omittedBytes stands for a value that was too large. Do not act on what is "
+    "missing. If the operation has a filter or a page size, repeat it narrowed before you follow a cursor. If not, "
+    "do what its description says, or stop and report."
 )
 
 

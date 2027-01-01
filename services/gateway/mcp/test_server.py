@@ -257,6 +257,23 @@ async def test_bounds_only_answers_that_can_be_had_again(origin, call):
     }
 
 
+async def test_leads_on_from_a_cut_answer_that_cannot_be_narrowed(origin):
+    advice = "If the result is left out, ask the driver what was skipped."
+    delivery = {"parameters": [NAME], "description": advice}
+    origin.answers["/stock.json"] = 200, contract("Out.", get_delivery=("get", "/deliveries/{name}", delivery))
+    skipped = [{"item": "fig", "reason": "x" * 1000}] * 200
+    origin.answers["/deliveries/7"] = 200, {"id": "7", "state": "succeeded", "result": {"skipped": skipped}}
+    async with serving(origin) as url:
+        await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_delivery"})
+        async with Client(url) as client:
+            [tool] = [tool for tool in await client.list_tools() if tool.name == "get_delivery"]
+            answer = (await client.call_tool_mcp("get_delivery", {"name": "7"})).structured_content
+    marker = answer.pop("_omitted")
+    assert answer["id"] == "7" and answer["state"] == "succeeded" and answer["result"].keys() == {"omittedBytes"}
+    assert "incomplete" in marker and "description" in marker
+    assert advice in tool.description
+
+
 async def test_leaves_an_answer_within_the_budget_alone(origin, call):
     sent = {"items": ["x" * 1000] * 130}
     origin.answers["/stock"] = 200, sent
