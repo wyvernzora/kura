@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, KuraApiError } from '@/api/client';
+import { ApiErrorKinds } from '@/api/types';
 import type { JobError, JobStatus, ScanResult, ScanSkip } from '@/api/types.gen';
 import {
   clearScanRecord,
@@ -13,18 +14,23 @@ import {
 
 const POLL_INTERVAL_MS = 500;
 
+/** What the button shows: the stored record, or a busy answer that is never stored. */
+type ScanState = ScanRecord | { state: 'busy' } | undefined;
+
 /**
  * `useScanJob` is the per-series scan state machine. It drives the
- * scan-button UI through four phases (idle / running / warning / error)
- * and persists running + terminal state in localStorage so a navigation
- * away or a reload doesn't lose the user's scan.
+ * scan-button UI through its phases and persists running + terminal
+ * state in localStorage so a navigation away or a reload doesn't lose
+ * the user's scan. `busy` means the server did not start the requested
+ * scan because another job is running; nothing happened to the series,
+ * so it is never persisted.
  *
  * Polling, not SSE: the server already polls the registry at 250 ms
  * internally, so a 500 ms client poll adds negligible latency and
  * sidesteps EventSource's named-error footguns.
  */
 export interface ScanJobState {
-  phase: 'idle' | 'running' | 'warning' | 'error';
+  phase: 'idle' | 'running' | 'warning' | 'error' | 'busy';
   /** Latest progress from the server (only meaningful while running). */
   progress?: {
     current: number;
@@ -42,7 +48,7 @@ export interface ScanJobState {
 
 export function useScanJob(metadataRef: string): ScanJobState {
   const queryClient = useQueryClient();
-  const [record, setRecord] = useState<ScanRecord | undefined>(() => readScanRecord(metadataRef));
+  const [record, setRecord] = useState<ScanState>(() => readScanRecord(metadataRef));
   const [progress, setProgress] = useState<JobStatus['progress'] | undefined>(undefined);
   const lastProgressRef = useRef(0);
 
@@ -65,6 +71,7 @@ export function useScanJob(metadataRef: string): ScanJobState {
       return;
     }
     const jobId = record.jobId;
+    lastProgressRef.current = 0;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -162,7 +169,6 @@ export function useScanJob(metadataRef: string): ScanJobState {
 
   const kickoff = useCallback(() => {
     let cancelled = false;
-    lastProgressRef.current = 0;
     void (async () => {
       try {
         const handle = await api<{ jobId: string; submittedAt: string }>(
@@ -182,6 +188,11 @@ export function useScanJob(metadataRef: string): ScanJobState {
         setProgress(undefined);
       } catch (err) {
         if (cancelled) {
+          return;
+        }
+        if (err instanceof KuraApiError && err.body?.kind === ApiErrorKinds.Busy) {
+          // A late answer must not hide a scan that has started since.
+          setRecord((current) => (current?.state === 'running' ? current : { state: 'busy' }));
           return;
         }
         const message = err instanceof Error ? err.message : 'Failed to start scan';
@@ -210,6 +221,14 @@ export function useScanJob(metadataRef: string): ScanJobState {
   if (!record) {
     return {
       phase: 'idle',
+      progressFrozen: 0,
+      kickoff,
+      dismiss,
+    };
+  }
+  if (record.state === 'busy') {
+    return {
+      phase: 'busy',
       progressFrozen: 0,
       kickoff,
       dismiss,

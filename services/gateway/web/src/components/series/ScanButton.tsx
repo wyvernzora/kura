@@ -122,6 +122,9 @@ function computeCaptionLeft(scan: ScanJobState): string {
   if (scan.phase === 'error') {
     return 'Scan failed';
   }
+  if (scan.phase === 'busy') {
+    return 'Scan not started: another job was running';
+  }
   return '';
 }
 

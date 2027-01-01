@@ -97,6 +97,7 @@ export function SeriesPosterCard({ show, preview = false, className }: SeriesPos
           <div className="flex w-full items-start gap-2">
             <div className="min-w-0 flex-1">
               <ScanButton
+                key={show.ref}
                 metadataRef={show.ref}
                 lastScanned={show.lastScanned}
                 onShowDetails={handleShowDetails}

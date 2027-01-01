@@ -256,3 +256,14 @@
 .scanCol[data-state="warning"] .captionMore {
   display: inline-block;
 }
+
+/* A sentence, not a file path: wrap it instead of cutting its beginning. */
+.scanCol[data-state="busy"] .captionLeft {
+  white-space: normal;
+  direction: ltr;
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.scanCol[data-state="busy"] .captionMore {
+  display: none;
+}

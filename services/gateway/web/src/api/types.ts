@@ -61,6 +61,7 @@ export interface ApiErrorEnvelope {
 export const ApiErrorKinds = {
   Internal: 'internal',
   Validation: 'validation',
+  Busy: 'busy',
 } as const;
 
 /**
