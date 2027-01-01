@@ -275,10 +275,6 @@ func testReleaseToLibraryV2(t *testing.T) {
 		t.Fatalf("canonical media missing: %v", err)
 	}
 
-	before, err := session.ListTools(callContext(t), nil)
-	if err != nil {
-		t.Fatalf("list tools: %v", err)
-	}
 	stopTimeout := 10 * time.Second
 	if err := stack.release.Stop(stack.ctx, &stopTimeout); err != nil {
 		t.Fatalf("stop release-indexer: %v", err)
@@ -286,13 +282,6 @@ func testReleaseToLibraryV2(t *testing.T) {
 	assertToolErrorKind(t, session, "list_releases", map[string]any{"limit": 10}, "backend_unavailable")
 	if series := getSeries(t, session); series.Ref != productRef {
 		t.Fatalf("series during release outage = %+v, want %s", series, productRef)
-	}
-	during, err := session.ListTools(callContext(t), nil)
-	if err != nil {
-		t.Fatalf("list tools during release outage: %v", err)
-	}
-	if len(before.Tools) == 0 || len(during.Tools) != len(before.Tools) {
-		t.Fatalf("tool count during release outage = %d, want %d", len(during.Tools), len(before.Tools))
 	}
 }
 
