@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -76,7 +77,7 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		MetadataOnly: req.MetadataOnly,
 		Ordering:     req.Ordering,
 	})
-	writeJobAck(w, job.ID(), string(jobs.KindScan), job.StartedAt())
+	writeSubmission(w, job)
 }
 
 func (s *Server) handleApply(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +99,7 @@ func (s *Server) handleApply(w http.ResponseWriter, r *http.Request) {
 		Ref:   ref,
 		Token: req.Token,
 	})
-	writeJobAck(w, job.ID(), string(jobs.KindReconcileApply), job.StartedAt())
+	writeSubmission(w, job)
 }
 
 func (s *Server) handleStage(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +120,7 @@ func (s *Server) handleStage(w http.ResponseWriter, r *http.Request) {
 	}
 	in.Ref = ref
 	job := workflow.Stage(r.Context(), s.deps.Workflow, in)
-	writeJobAck(w, job.ID(), string(jobs.KindStage), job.StartedAt())
+	writeSubmission(w, job)
 }
 
 // stageRequestToWorkflow flattens the wire-shape stageRequest into the
@@ -157,15 +158,25 @@ func stageRequestToWorkflow(req stageRequest) workflow.StageRequest {
 	return out
 }
 
-// writeJobAck emits the 202-Accepted submission response with status
-// + stream URL pointers so the client can pick its preferred mode.
-func writeJobAck(w http.ResponseWriter, id, kind string, submittedAt time.Time) {
+// writeSubmission answers every async submission. A tracked job gets the
+// 202-Accepted response with status + stream URL pointers so the client
+// can pick its preferred mode. An untracked job never started, so its
+// error (409 busy when another job is in the way) is the response.
+func writeSubmission[T any](w http.ResponseWriter, job *jobs.Job[T]) {
+	if !job.IsTracked() {
+		// Already terminal. The request context must not decide here: once it
+		// is cancelled, Wait may return its error instead of the job's.
+		_, err := job.Wait(context.Background())
+		writeError(w, err)
+		return
+	}
+	id := job.ID()
 	w.Header().Set(headerJobID, id)
 	writeJSON(w, http.StatusAccepted, jobSubmissionResponse{
 		JobID:       id,
-		Kind:        kind,
+		Kind:        job.Kind(),
 		StatusURL:   "/api/library/v1/jobs/" + id,
 		StreamURL:   "/api/library/v1/jobs/" + id + "/stream",
-		SubmittedAt: submittedAt,
+		SubmittedAt: job.StartedAt(),
 	})
 }

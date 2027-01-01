@@ -19,7 +19,7 @@ import (
 //
 // Local-only: never invokes the metadata provider.
 func Reindex(ctx context.Context, deps Deps) *jobs.Job[api.ReindexResult] {
-	return jobs.Submit(deps.Jobs, ctx, jobs.KindReindex, refs.Series{}, func(jobCtx context.Context) (api.ReindexResult, error) {
+	return jobs.Submit(deps.Jobs, ctx, jobs.KindReindex, refs.Series{}, nil, func(jobCtx context.Context) (api.ReindexResult, error) {
 		if err := deps.Index.RebuildNow(jobCtx, "reindex"); err != nil {
 			return api.ReindexResult{}, err
 		}

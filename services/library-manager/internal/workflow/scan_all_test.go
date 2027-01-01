@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/jobs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/progress"
 	"github.com/wyvernzora/kura/services/library-manager/internal/provider"
+	"github.com/wyvernzora/kura/services/library-manager/internal/storage/indexfile"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
 	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
@@ -127,5 +129,41 @@ func TestScanAll_ProgressMonotonic(t *testing.T) {
 		if ev.Total != 3 {
 			t.Fatalf("update %d: Total = %d, want 3", i, ev.Total)
 		}
+	}
+}
+
+// TestScanAll_RunsWithRequestedConcurrency asks for one worker more than
+// the default and holds every scan until all of them are in flight.
+func TestScanAll_RunsWithRequestedConcurrency(t *testing.T) {
+	const want = 5
+	rows := make([]indexfile.Row, want)
+	for i := range rows {
+		rows[i] = makeRow(t, string(rune('A'+i)), api.ListStatusComplete)
+	}
+	deps := listFixture(t, rows...)
+	deps.Jobs = jobs.NewRegistry(context.Background(), jobs.Config{}, nil)
+	t.Cleanup(func() { deps.Jobs.Shutdown(0) })
+
+	entered := make(chan struct{}, want)
+	release := make(chan struct{})
+	deps.Provider = func() (provider.Source, error) {
+		entered <- struct{}{}
+		<-release
+		return nil, errors.New("no provider in test")
+	}
+
+	j := workflow.ScanAll(context.Background(), deps, workflow.ScanAllInput{Concurrency: want})
+	timeout := time.After(10 * time.Second)
+	for n := range want {
+		select {
+		case <-entered:
+		case <-timeout:
+			close(release)
+			t.Fatalf("scans in flight = %d, want %d", n, want)
+		}
+	}
+	close(release)
+	if _, err := j.Wait(context.Background()); err != nil {
+		t.Fatalf("Wait: %v", err)
 	}
 }

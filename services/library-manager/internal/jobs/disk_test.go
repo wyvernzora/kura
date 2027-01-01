@@ -21,7 +21,7 @@ func TestPersistedJobLogsToDisk(t *testing.T) {
 	libRoot := t.TempDir()
 	r := newTestRegistry(t, jobs.Config{LibRoot: libRoot})
 
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-disk"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-disk"), nil, func(ctx context.Context) (int, error) {
 		return 7, nil
 	})
 	if _, err := j.Wait(context.Background()); err != nil {
@@ -51,7 +51,7 @@ func TestGetFallsBackToDiskAfterEviction(t *testing.T) {
 	libRoot := t.TempDir()
 	r := newTestRegistry(t, jobs.Config{LibRoot: libRoot, Retention: time.Millisecond, ReaperInterval: 5 * time.Millisecond})
 
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-evict"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-evict"), nil, func(ctx context.Context) (int, error) {
 		return 1, nil
 	})
 	if _, err := j.Wait(context.Background()); err != nil {
@@ -132,7 +132,7 @@ func TestGetReturnsNotFoundWhenAbsent(t *testing.T) {
 func TestActiveIDsReturnsRunningSet(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	finish := make(chan struct{})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-active"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-active"), nil, func(ctx context.Context) (int, error) {
 		<-finish
 		return 0, nil
 	})
@@ -152,7 +152,7 @@ func TestActiveIDsReturnsRunningSet(t *testing.T) {
 func TestPersistedFileHasUlidName(t *testing.T) {
 	libRoot := t.TempDir()
 	r := newTestRegistry(t, jobs.Config{LibRoot: libRoot})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-ulid"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-ulid"), nil, func(ctx context.Context) (int, error) {
 		return 0, nil
 	})
 	if _, err := j.Wait(context.Background()); err != nil {

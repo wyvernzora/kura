@@ -125,6 +125,36 @@ stream emits `progress` events while the job runs and a terminal
 event with the result. The stream caps at 30 minutes and polls every
 250 ms internally.
 
+At most one job runs per series, and at most one library-wide job
+(`reindex` or library `scan`) runs at a time. A submission that meets a
+running job has one of two outcomes:
+
+- **Same kind, same input:** it joins the running job and gets
+  `202 Accepted` with that job's `jobId`. `concurrency` on a library
+  `scan` is not part of the comparison.
+- **Anything else:** `409 Conflict` with kind `busy`. Nothing was started
+  or recorded. `data.existing` identifies the running job; submit again
+  once it is terminal.
+
+```json
+{
+  "kind": "busy",
+  "category": "internal_error",
+  "message": "series Frieren busy: stage job 01HQF3XK... already running",
+  "data": {
+    "series": "Frieren",
+    "existing": {
+      "jobId": "01HQF3XK...",
+      "kind": "stage",
+      "series": "Frieren",
+      "startedAt": "2026-05-09T12:34:56Z"
+    }
+  }
+}
+```
+
+`series` is empty when the running job is library-wide.
+
 `jobs.timeout` bounds individual job duration; `"0s"` means no timeout.
 Per-job forensic logs are written to
 `<library>/.kura/jobs/<jobId>.jsonl` and pruned after

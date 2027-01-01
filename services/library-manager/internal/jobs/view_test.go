@@ -22,7 +22,7 @@ func TestGet_NotFoundForUnknownID(t *testing.T) {
 func TestGet_RunningEntryReportsRunning(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	finish := make(chan struct{})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-a"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-a"), nil, func(ctx context.Context) (int, error) {
 		<-finish
 		return 0, nil
 	})
@@ -53,7 +53,7 @@ func TestGet_TerminalSuccessExposesEncodedResult(t *testing.T) {
 	}
 	r := newTestRegistry(t, jobs.Config{})
 	want := payload{Series: "x", Count: 7}
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-b"), func(ctx context.Context) (payload, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-b"), nil, func(ctx context.Context) (payload, error) {
 		return want, nil
 	})
 	j.Wait(context.Background())
@@ -91,7 +91,7 @@ func TestGet_TerminalSuccessExposesEncodedResult(t *testing.T) {
 func TestGet_TerminalFailureExposesError(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	want := errors.New("boom")
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-c"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-c"), nil, func(ctx context.Context) (int, error) {
 		return 0, want
 	})
 	j.Wait(context.Background())
@@ -116,7 +116,7 @@ func TestReaper_EvictsTerminalPastRetention(t *testing.T) {
 		Retention:      30 * time.Millisecond,
 		ReaperInterval: 10 * time.Millisecond,
 	})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-d"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-d"), nil, func(ctx context.Context) (int, error) {
 		return 1, nil
 	})
 	j.Wait(context.Background())
@@ -141,7 +141,7 @@ func TestReaper_PreservesRunningJobs(t *testing.T) {
 		ReaperInterval: 10 * time.Millisecond,
 	})
 	finish := make(chan struct{})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-e"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "view-e"), nil, func(ctx context.Context) (int, error) {
 		<-finish
 		return 0, nil
 	})

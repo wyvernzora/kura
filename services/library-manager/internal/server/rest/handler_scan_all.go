@@ -3,7 +3,6 @@ package rest
 import (
 	"net/http"
 
-	"github.com/wyvernzora/kura/services/library-manager/internal/jobs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
 )
 
@@ -19,9 +18,10 @@ type scanAllRequest struct {
 // a JobAck the caller can poll via /jobs/{id} or stream via
 // /jobs/{id}/stream. The fan-out runs inside the job goroutine.
 //
-// Submitting while another library-wide job (Reindex / ScanAll) is
+// Submitting while a Reindex, or a ScanAll with other options, is
 // running yields *jobs.JobBusyError → 409 with the running job's
-// handle.
+// handle. An equal ScanAll joins the running one; concurrency alone
+// does not make it different.
 func (s *Server) handleScanAll(w http.ResponseWriter, r *http.Request) {
 	var req scanAllRequest
 	if r.ContentLength > 0 {
@@ -35,5 +35,5 @@ func (s *Server) handleScanAll(w http.ResponseWriter, r *http.Request) {
 		MetadataOnly: req.MetadataOnly,
 		Concurrency:  req.Concurrency,
 	})
-	writeJobAck(w, job.ID(), string(jobs.KindScanAll), job.StartedAt())
+	writeSubmission(w, job)
 }

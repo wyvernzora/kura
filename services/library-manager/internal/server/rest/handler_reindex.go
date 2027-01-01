@@ -3,7 +3,6 @@ package rest
 import (
 	"net/http"
 
-	"github.com/wyvernzora/kura/services/library-manager/internal/jobs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
 )
 
@@ -13,5 +12,5 @@ import (
 // goroutine; progress events flow through the registry's reporter.
 func (s *Server) handleReindex(w http.ResponseWriter, r *http.Request) {
 	job := workflow.Reindex(r.Context(), s.deps.Workflow)
-	writeJobAck(w, job.ID(), string(jobs.KindReindex), job.StartedAt())
+	writeSubmission(w, job)
 }

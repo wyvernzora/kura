@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -68,11 +69,12 @@ type Registry struct {
 
 // entry is the type-erased per-job record stored in the registry's
 // indexes. The typed *Job[T] view is held alongside via typedJob and
-// returned to callers from Submit's same-kind dedupe path.
+// returned to callers from Submit's dedupe path.
 type entry struct {
 	id        string
 	kind      JobKind
 	series    refs.Series
+	input     any // what the job was asked to do; decides whether a submission may join
 	startedAt time.Time
 
 	mu sync.RWMutex
@@ -90,7 +92,7 @@ type entry struct {
 
 	doneCh chan struct{}
 
-	// typedJob holds the original *Job[T] so same-kind dedupe can
+	// typedJob holds the original *Job[T] so dedupe can
 	// hand it back to a second caller via type assertion.
 	typedJob any
 
@@ -166,11 +168,16 @@ func (r *Registry) Shutdown(grace time.Duration) int {
 //     Job.LatestProgress / UntypedJob.Progress; the registry does
 //     NOT forward events to whatever reporter the caller's ctx had
 //     installed.
-//   - Running job for the same series with the same kind: the
-//     existing typed *Job[T] is returned (de-dupe). No new goroutine.
-//   - Running job for the same series with a different kind: an untracked
-//     failed *Job[T] carrying *JobBusyError is returned.
+//   - Running job for the same series with the same kind and equal
+//     input: the existing typed *Job[T] is returned (de-dupe). No new
+//     goroutine.
+//   - Running job for the same series with a different kind or input:
+//     an untracked failed *Job[T] carrying *JobBusyError is returned.
 //     No registration, no goroutine.
+//
+// input is everything that changes the job's outcome, compared with
+// reflect.DeepEqual; leave out settings that do not. It must not be
+// mutated after Submit. Pass nil only for a job that takes no input.
 //
 // Submit returns within milliseconds in all three branches. Errors
 // surface asynchronously: the typed Job holds them in state. Callers
@@ -191,13 +198,13 @@ func Submit[T any](
 	callerCtx context.Context,
 	kind JobKind,
 	series refs.Series,
+	input any,
 	fn func(ctx context.Context) (T, error),
 ) *Job[T] {
 	r.mu.Lock()
 	// Terminal entries can remain indexed while their history is persisted.
 	if existing, ok := r.bySeries[series]; ok && existing.State() == StatusRunning {
-		existingKind := existing.kind
-		if existingKind == kind {
+		if existing.kind == kind && reflect.DeepEqual(existing.input, input) {
 			typed, ok := existing.typedJob.(*Job[T])
 			r.mu.Unlock()
 			if !ok {
@@ -207,7 +214,7 @@ func Submit[T any](
 			}
 			return typed
 		}
-		// Cross-kind: build BusyHandle from existing entry.
+		// Different work: build BusyHandle from existing entry.
 		busyHandle := BusyHandle{
 			JobID:     existing.id,
 			Kind:      existing.kind,
@@ -235,6 +242,7 @@ func Submit[T any](
 		id:        id,
 		kind:      kind,
 		series:    series,
+		input:     input,
 		startedAt: now,
 		state:     StatusRunning,
 		doneCh:    doneCh,

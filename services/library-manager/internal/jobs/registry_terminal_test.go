@@ -32,7 +32,7 @@ func TestSubmitTerminalEntryDoesNotReserveSeries(t *testing.T) {
 				r.byID[e.id] = e
 				r.bySeries[series] = e
 
-				next := Submit(r, t.Context(), kind, series, func(context.Context) (int, error) {
+				next := Submit(r, t.Context(), kind, series, nil, func(context.Context) (int, error) {
 					return 42, nil
 				})
 				if next == old || !next.IsTracked() || next.ID() == "" || next.ID() == old.ID() {

@@ -145,7 +145,7 @@ func TestSweepOnce_PreservesActiveJobLogs(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1)
 	ref, _ := refs.ParseSeries("ActiveShow")
-	j := jobs.Submit(registry, context.Background(), jobs.KindScan, ref, func(ctx context.Context) (int, error) {
+	j := jobs.Submit(registry, context.Background(), jobs.KindScan, ref, nil, func(ctx context.Context) (int, error) {
 		defer wg.Done()
 		<-finish
 		return 0, nil

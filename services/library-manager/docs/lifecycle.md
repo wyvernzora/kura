@@ -19,7 +19,9 @@ server submits them to the registry in `internal/jobs/` and lets the
 caller poll. Across surfaces:
 
 - CLI blocks on the job and renders progress inline.
-- REST returns `202 Accepted` with `{jobId, statusUrl, streamUrl}`.
+- REST returns `202 Accepted` with `{jobId, statusUrl, streamUrl}`,
+  or `409 busy` when conflicting work is running (see
+  [rest-api.md](rest-api.md#async-jobs)).
   Clients poll `GET /api/library/v1/jobs/{id}` or stream
   `GET /api/library/v1/jobs/{id}/stream` (SSE).
 - MCP returns a job handle. Agents poll `get_job`.
