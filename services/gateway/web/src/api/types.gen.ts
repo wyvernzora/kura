@@ -61,245 +61,8 @@ export interface InboxEntry {
 }
 
 //////////
-// source: job.go
-
-/**
- * JobHandle is the immediate response to a long-tool submission. The
- * client uses JobID to poll JobStatus.
- */
-export interface JobHandle {
-  jobId: string;
-  kind: string;
-  series: string;
-  startedAt: string;
-}
-/**
- * JobStatus is the polled view of a tracked job. Built by the
- * surface (e.g. get_job tool or REST GET /jobs/{id})
- * from a jobs.UntypedJob plus the registry-side error mapping.
- */
-export interface JobStatus {
-  jobId: string;
-  kind: string;
-  series: string;
-  state: string;
-  startedAt: string;
-  endedAt?: string;
-  progress?: JobProgress;
-  result?: unknown;
-  error?: JobError;
-}
-/**
- * JobProgress mirrors progress.Event in the wire format. Lives in
- * response so surfaces can serialize it without importing
- * internal/progress.
- */
-export interface JobProgress {
-  phase: string;
-  status: string;
-  message?: string;
-  current: number /* int */;
-  total: number /* int */;
-}
-/**
- * JobError is the wire form of a terminal-failed job's cause. Kind is
- * a closed enum (see design/async-job.md § 10); Data carries
- * kind-specific payload.
- */
-export interface JobError {
-  kind: string;
-  message: string;
-  data?: { [key: string]: any };
-}
-
-//////////
-// source: list.go
-
-/**
- * ListStatus is the rolled-up state of one series in the library list.
- * Library-level (vs episode-level Status above): does the series have
- * any tracked metadata, are any episodes missing, are any unaired, etc.
- */
-export type ListStatus = 'untracked' | 'complete' | 'incomplete' | 'error';
-/**
- * ListStatusUntracked: directory under the library root has no
- * .kura/series.json (Kura does not manage it).
- */
-export const ListStatusUntracked: ListStatus = 'untracked';
-/**
- * ListStatusComplete: every currently actionable episode has active
- * or staged media. Pending-only series are complete because there is
- * no missing media to act on yet.
- */
-export const ListStatusComplete: ListStatus = 'complete';
-/**
- * ListStatusIncomplete: at least one aired episode is missing
- * active media, or the series has no episodes at all.
- */
-export const ListStatusIncomplete: ListStatus = 'incomplete';
-/**
- * ListStatusError: the row could not be computed (parse error,
- * load error). The Error field carries the message.
- */
-export const ListStatusError: ListStatus = 'error';
-/**
- * ListRow is one row in the library list response. Counts and quality
- * rollups exclude specials (season 0) — they don't factor into series
- * observed state. Resolutions and Sources are the distinct values
- * across non-special episodes with active records, sorted high-
- * quality-first.
- * SeasonsAvailable / EpisodesAvailable count slots populated by an
- * active record. SeasonCount / EpisodeCount are the trackable totals:
- * aired episodes (present + missing) plus any pre-staged future
- * episodes. Pure-pending slots (announced but not aired, no record
- * yet) are EXCLUDED from both totals so the "X / Y" rollup tracks
- * what the user can actually have on disk today. A season counts
- * toward SeasonCount only if it has at least one trackable episode
- * by the same rule. Renderers surface them as "available / total".
- */
-export interface ListRow {
-  status: ListStatus;
-  /**
-   * IsAiring is the observed-airing flag, independent of Status. A
-   * cour counts toward IsAiring when its first episode has aired (or
-   * airs within the horizon) and its last episode is no older than the
-   * configured airing tail. Split-cour gaps are non-airing until the
-   * next cour nears start. Specials (season 0) are excluded. Computed
-   * at row-build time; not persisted to series.json.
-   */
-  isAiring?: boolean;
-  staged?: boolean;
-  title: string;
-  canonicalTitle?: string;
-  seasonsAvailable: number /* int */;
-  seasonCount: number /* int */;
-  episodesAvailable: number /* int */;
-  episodeCount: number /* int */;
-  ref?: string;
-  resolutions?: string[];
-  sources?: string[];
-  tags?: string[];
-  /**
-   * Series-level poster artwork URLs lifted from series.json. Empty
-   * strings when the metadata provider had no poster for the series
-   * or the row predates poster surfacing — clients should fall back
-   * to a placeholder when both are empty.
-   */
-  posterUrl?: string;
-  posterThumbnailUrl?: string;
-  dateAdded?: string;
-  lastAired?: string;
-  lastScanned?: string;
-  /**
-   * SearchKey is the per-row folded search blob the client feeds
-   * into local fuzzy search. Server-side data only — never displayed.
-   * Empty when no candidate produces a token (rare; typically a
-   * JP-only library that never ran a v3-aware scan).
-   */
-  searchKey?: string;
-  error?: string;
-}
-/**
- * ListResult is the full library-list response. Items are sorted by
- * title (lower-cased) and tie-broken on series ref.
- * NextCursor is non-empty when MaxResults capped the page; pass it back
- * as the next request's Cursor to fetch the following page. DataChanged
- * is true when the index changed between pages — clients should re-render
- * from the start of the current page if they care about strict ordering.
- */
-export interface ListResult {
-  items: ListRow[];
-  nextCursor?: string;
-  dataChanged?: boolean;
-}
-
-//////////
 // source: reconcile.go
 
-/**
- * ReconcilePlan is workflow.PlanReconcile's response. Token / CreatedAt
- * are zero when the plan has no changes and no file was persisted.
- * There is no expiry: apply re-validates the snapshot at execute time,
- * and a stale plan (series state changed) is rejected by token
- * mismatch.
- */
-export interface ReconcilePlan {
-  token?: string;
-  createdAt?: string;
-  plan: ReconcilePlanDetail;
-}
-/**
- * ReconcilePlanDetail is the on-disk plan as seen by callers. Snapshot is
- * omitted from the JSON shape; apply re-reads the on-disk record.
- */
-export interface ReconcilePlanDetail {
-  series: string;
-  changes: ReconcileChange[];
-  trashItems?: ReconcileTrashChange[];
-  extras?: ReconcileExtraChange[];
-}
-/**
- * ReconcileTrashChange is one stagedTrash item that will move to
- * .kura/trash/<id>/ on apply. StepIDs lists the step IDs that produced
- * this trash bucket so callers can deterministically map the entry
- * back to plan steps. Source / Resolution / Codec are empty for
- * standalone stagedTrash (no mediainfo probe at stage time); SizeBytes
- * and ModifiedAt are populated from the on-disk file.
- */
-export interface ReconcileTrashChange {
-  id: string;
-  from: string;
-  to: string;
-  source?: string;
-  resolution?: string;
-  codec?: string;
-  sizeBytes?: number /* int64 */;
-  modifiedAt?: string;
-  companions?: ReconcileMove[];
-  stepIds?: string[];
-}
-/**
- * ReconcileExtraChange is one stagedExtras item that will move into
- * Season N/Extra/[prefix]/<basename> on apply.
- */
-export interface ReconcileExtraChange {
-  id: string;
-  season: number /* int */;
-  from: string;
-  to: string;
-  prefix?: string;
-  isDir?: boolean;
-  stepIds?: string[];
-}
-export interface ReconcileChange {
-  kind: string;
-  episode: string;
-  from: string;
-  to: string;
-  source?: string;
-  resolution?: string;
-  codec?: string;
-  sizeBytes?: number /* int64 */;
-  modifiedAt?: string;
-  companions?: ReconcileMove[];
-  replaced?: ReconcileReplaced;
-  stepIds?: string[];
-}
-export interface ReconcileMove {
-  from: string;
-  to: string;
-}
-export interface ReconcileReplaced {
-  from: string;
-  to: string;
-  source?: string;
-  resolution?: string;
-  codec?: string;
-  sizeBytes?: number /* int64 */;
-  modifiedAt?: string;
-  companions?: ReconcileMove[];
-  stepIds?: string[];
-}
 /**
  * ReconcileApply is workflow.ApplyReconcile's response. Populated on
  * both success and failure: AppliedSteps + AppliedStepIDs reflect what
@@ -342,22 +105,6 @@ export interface RecoverReconcile {
   directory: string;
   cleared: boolean;
   priorHolder?: { op: string; token?: string; pid: number; host: string; started: string };
-}
-
-//////////
-// source: reindex.go
-
-/**
- * ReindexResult is the terminal payload of POST /api/library/v1/reindex.
- * Surfaces the row count so the caller can sanity-check the rebuild
- * against expectations without re-fetching the full list.
- */
-export interface ReindexResult {
-  /**
-   * Items is the total number of rows the rebuild emitted (tracked +
-   * untracked + error). Matches `len(index.Rows())` post-write.
-   */
-  items: number /* int */;
 }
 
 //////////
@@ -434,59 +181,6 @@ export interface Evidence {
 // source: scan.go
 
 /**
- * ScanStatus is the per-episode outcome of a scan pass.
- */
-export type ScanStatus = 'added' | 'updated' | 'unchanged' | 'removed';
-export const ScanStatusAdded: ScanStatus = 'added';
-export const ScanStatusUpdated: ScanStatus = 'updated';
-export const ScanStatusUnchanged: ScanStatus = 'unchanged';
-export const ScanStatusRemoved: ScanStatus = 'removed';
-/**
- * ScanResult is workflow.Scan's response. Synced is the per-episode
- * reconciliation log (what changed); Skipped is the list of files /
- * directories the scan ignored with reasons; OrphanSlots are episode
- * refs the local model still tracks (because they hold active or
- * staged records) but the provider no longer knows about.
- * ScanResult is workflow.Scan's response. Caller knew the series ref;
- * only the discovered facts (synced episodes, skipped files, orphan
- * slots) are new info.
- */
-export interface ScanResult {
-  synced: ScannedEpisode[];
-  skipped: ScanSkip[];
-  orphanSlots: string[];
-}
-/**
- * ScannedEpisode mirrors what changed for one episode slot during a
- * scan pass: what status (added/updated/...), which episode, and the
- * media facts of the new (or removed) record. Path/Companions are
- * `series:<rel>` selectors.
- */
-export interface ScannedEpisode {
-  status: ScanStatus;
-  episode: string;
-  source: string;
-  resolution?: string;
-  path: string;
-  companions: string[];
-}
-/**
- * ScanSkip is one file or directory the scan walked past with an
- * explanation. Codes mirror the scan-internal SkipCode* constants.
- * Source / Resolution / SizeBytes are populated when the skipped path is a
- * recognized video file (notably duplicate_slot entries). They give
- * callers enough signal to pick a winner among duplicates without
- * re-walking the filesystem. Other skip codes leave them empty.
- */
-export interface ScanSkip {
-  path: string;
-  code: string;
-  reason: string;
-  source?: string;
-  resolution?: string;
-  sizeBytes?: number /* int64 */;
-}
-/**
  * Skip code constants. Exported so renderers and MCP schemas can
  * reference them by name.
  */
@@ -516,275 +210,6 @@ export const SkipCodeDuplicateSlot = 'duplicate_slot';
  * reference them by name.
  */
 export const SkipCodeMetadataSlotMissing = 'metadata_slot_missing';
-
-//////////
-// source: scan_all.go
-
-/**
- * ScanAllResult is the terminal payload of POST /api/library/v1/scan.
- * Aggregates the outcome of fanning per-series scans across the
- * tracked library — total dispatched, succeeded, failed, and the
- * per-series failure detail for any that didn't succeed. Per-series
- * success detail (synced/skipped) is intentionally not aggregated; a
- * caller that needs it issues a single-series scan.
- */
-export interface ScanAllResult {
-  total: number /* int */;
-  succeeded: number /* int */;
-  failed: number /* int */;
-  failures?: ScanAllFailure[];
-}
-/**
- * ScanAllFailure carries enough context for a UI or operator to
- * understand which series tripped and why. Kind is the typed error
- * category from internal/errkind so consumers can branch without
- * parsing free-form messages.
- */
-export interface ScanAllFailure {
-  directory: string;
-  kind: string;
-  message: string;
-}
-
-//////////
-// source: show.go
-
-/**
- * Show is workflow.Show's full response: persisted series metadata
- * joined with derived per-episode status and filesystem-issue lists.
- * All path fields in this response (Root, MediaShow.File,
- * CompanionShow.Path, TrashItemShow.Path, ExtraItemShow.Path, ...)
- * are scheme-tagged selectors: `library:<rel>` for paths under
- * the configured library root (Root emits as `library:<series-dir>`),
- * `series:<rel>` for files inside the request's series root,
- * `inbox:<rel>` for files under the inbox root. There are no raw
- * filesystem paths.
- */
-export interface Show {
-  ref: string;
-  directory: string;
-  root: string;
-  generation?: number /* int */;
-  lastScanned?: string;
-  preferredTitle: string;
-  canonicalTitle?: string;
-  tags?: string[];
-  status: ListStatus;
-  /**
-   * IsAiring mirrors ListRow.IsAiring — observed-airing flag
-   * independent of Status.
-   */
-  isAiring?: boolean;
-  artwork?: ArtworkShow;
-  seasons: SeasonShow[];
-  stagedTrash?: TrashItemShow[];
-  stagedExtras?: ExtraItemShow[];
-}
-/**
- * TrashItemShow is one stagedTrash entry queued for removal at the next
- * reconcile_apply. Path is a `series:<rel>` selector pointing at the
- * original location. Companions list original locations alongside
- * Path; trash bucket structure is intentionally not exposed on this
- * surface.
- */
-export interface TrashItemShow {
-  id: string;
-  path: string;
-  sizeBytes: number /* int64 */;
-  modifiedAt: string;
-  addedAt?: string;
-  companions?: CompanionShow[];
-}
-/**
- * ExtraItemShow is one stagedExtras entry queued for placement under
- * Season N/Extra/[Prefix]/<basename> at the next reconcile_apply.
- * Path is an `inbox:<rel>` selector identifying the source.
- */
-export interface ExtraItemShow {
-  id: string;
-  season: number /* int */;
-  path: string;
-  prefix?: string;
-  isDir: boolean;
-  addedAt?: string;
-}
-/**
- * SeasonShow groups episode rows by season number. Number 0 is specials.
- * Summary always reflects the (possibly filtered) Episodes slice; clients
- * reading filtered responses see filtered summaries, not series-wide totals.
- */
-export interface SeasonShow {
-  number: number /* int */;
-  summary: SeasonSummary;
-  episodes?: EpisodeShow[];
-}
-/**
- * SeasonSummary is the per-season status rollup. Computed over the
- * filter-applied Episodes slice; see SeasonShow doc.
- */
-export interface SeasonSummary {
-  episodeCount: number /* int */;
-  present: number /* int */;
-  missing: number /* int */;
-  staged: number /* int */;
-  pending: number /* int */;
-}
-/**
- * EpisodeShow is one episode row with computed status and the active /
- * staged media records (if any). Title fields are provider-supplied
- * display names: PreferredTitle follows configured language preferences with
- * fallback to canonical; CanonicalTitle is the provider's
- * default-language form.
- */
-export interface EpisodeShow {
-  episode: string;
-  aired?: string;
-  status: Status;
-  preferredTitle?: string;
-  canonicalTitle?: string;
-  active?: MediaShow;
-  staged?: MediaShow;
-}
-/**
- * ArtworkShow bundles series-level imagery surfaced in show responses.
- * Today only Poster is populated; banner / fanart / clearlogo would
- * add more fields without reshuffling consumers.
- */
-export interface ArtworkShow {
-  poster?: PosterShow;
-}
-/**
- * PosterShow is the series-level poster URL.  URL only — kura does not
- * cache image bytes.
- */
-export interface PosterShow {
-  url: string;
-  thumbnailUrl?: string;
-  language?: string;
-}
-/**
- * MediaShow is one media file's display fields for the show view.
- * File / Companions[].Path are scheme-tagged selectors:
- * `series:<rel>` for files inside the series root, `inbox:<rel>` for
- * inbox-staged files. Agents can pass them straight back to
- * stage_series_media without further parsing.
- */
-export interface MediaShow {
-  source: string;
-  resolution?: string;
-  dimensions?: string;
-  codec?: string;
-  sizeBytes: number /* int64 */;
-  modifiedAt?: string;
-  file: string;
-  companions: CompanionShow[];
-  attrs?: { [key: string]: string };
-}
-export interface CompanionShow {
-  path: string;
-  role?: string;
-  language?: string;
-  label?: string;
-  sizeBytes: number /* int64 */;
-  modifiedAt: string;
-}
-
-//////////
-// source: stage.go
-
-/**
- * StageResult is workflow.Stage's response. Stage may queue a mix of
- * episode stages, trash items, and extras in one batch; results surface
- * per-item so the caller (CLI renderer or an API client) can present a
- * status table.
- * Rows that survived Phase 1 input validation but failed Phase 2 work
- * (mediainfo probe, file vanished mid-flight) appear in Skipped[]. Rows
- * that succeeded appear in Episodes / Trash / Extras with status =
- * "staged" (legacy single-item shape used "replaced" — surface that as
- * status="replaced" for episode rows when the new stage displaced an
- * active record).
- */
-export interface StageResult {
-  episodes: StageEpisodeResult[];
-  trash: StageTrashResult[];
-  extras: StageExtraResult[];
-  skipped: StageSkip[];
-}
-/**
- * StageEpisodeResult is one episode item that landed in series.json.
- * Status is one of: "staged" (slot was empty), "replaced" (displaced
- * active record; old file will be trashed on reconcile_apply).
- */
-export interface StageEpisodeResult {
-  episode: string;
-  status: string;
-  record: MediaShow;
-}
-/**
- * StageTrashResult is one trash item queued in stagedTrash[].
- */
-export interface StageTrashResult {
-  id: string;
-  path: string;
-}
-/**
- * StageExtraResult is one extras item queued in stagedExtras[].
- */
-export interface StageExtraResult {
-  id: string;
-  season: number /* int */;
-  path: string;
-  prefix?: string;
-}
-/**
- * StageSkip is one item that survived Phase 1 input validation but
- * failed Phase 2 work. Code is a stable token (probe_failed,
- * source_missing, etc.); Reason is the underlying error message.
- */
-export interface StageSkip {
-  kind: string;
-  path: string;
-  code: string;
-  reason: string;
-}
-
-//////////
-// source: status.go
-/*
-Package api defines the public wire contracts shared by library-manager
-workflows, serve transports, and external clients. Wire-contract files
-contain shapes and simple constructors only; no derivation logic or IO.
-Derivation (computeStatus, computeIssues) lives in internal/workflow/ as
-unexported helpers.
-*/
-
-/**
- * Status is the observed state of one episode at the time a read
- * workflow ran. Mirrors Product.md § "Episode State (Observed)."
- */
-export type Status = 'pending' | 'missing' | 'present' | 'staged';
-/**
- * StatusPending: episode air date is in the future and no media is
- * recorded.
- */
-export const StatusPending: Status = 'pending';
-/**
- * StatusMissing: episode air date has passed and no media is
- * recorded.
- */
-export const StatusMissing: Status = 'missing';
-/**
- * StatusPresent: episode has an active media record and the file is
- * reachable on disk.
- */
-export const StatusPresent: Status = 'present';
-/**
- * StatusStaged: episode has a staged media record awaiting
- * reconcile. Whether an active record is also present — i.e. whether
- * reconcile will replace a file or just re-record facts about one —
- * is visible in the episode's records, not in its status.
- */
-export const StatusStaged: Status = 'staged';
 
 //////////
 // source: tags.go
@@ -893,4 +318,723 @@ export interface TrashEmptyFailure {
 export interface TrashRestore {
   episode: string;
   restored: string[];
+}
+
+//////////
+// source: wire.gen.go
+/*
+Package api provides primitives to interact with the openapi HTTP API.
+
+Code generated by github.com/oapi-codegen/oapi-codegen/v2 version v2.9.0 DO NOT EDIT.
+*/
+
+/**
+ * Defines values for Status.
+ */
+export const StatusMissing: Status = 'missing';
+/**
+ * Defines values for Status.
+ */
+export const StatusPending: Status = 'pending';
+/**
+ * Defines values for Status.
+ */
+export const StatusPresent: Status = 'present';
+/**
+ * Defines values for Status.
+ */
+export const StatusStaged: Status = 'staged';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusAdded: ScanStatus = 'added';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusRemoved: ScanStatus = 'removed';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusUnchanged: ScanStatus = 'unchanged';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusUpdated: ScanStatus = 'updated';
+/**
+ * Defines values for ListStatus.
+ */
+export const ListStatusComplete: ListStatus = 'complete';
+/**
+ * Defines values for ListStatus.
+ */
+export const ListStatusError: ListStatus = 'error';
+/**
+ * Defines values for ListStatus.
+ */
+export const ListStatusIncomplete: ListStatus = 'incomplete';
+/**
+ * Defines values for ListStatus.
+ */
+export const ListStatusUntracked: ListStatus = 'untracked';
+/**
+ * ApplyRequest defines model for ApplyRequest.
+ */
+export interface ApplyRequest {
+  /**
+   * Token Token returned by plan_series_reconcile.
+   */
+  token: string;
+}
+/**
+ * CompanionShow defines model for Companion.
+ */
+export interface CompanionShow {
+  label?: string;
+  language?: string;
+  modifiedAt: string;
+  /**
+   * Path series:<rel> or inbox:<rel> selector.
+   */
+  path: string;
+  role?: string;
+  sizeBytes: number /* int64 */;
+}
+/**
+ * EpisodeShow defines model for Episode.
+ */
+export interface EpisodeShow {
+  active?: MediaShow;
+  /**
+   * Aired Air date, YYYY-MM-DD.
+   */
+  aired?: string;
+  canonicalTitle?: string;
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  preferredTitle?: string;
+  staged?: MediaShow;
+  /**
+   * Status pending: not aired and no media. missing: aired and no media. present: has active media. staged: has media waiting for a reconcile.
+   */
+  status: Status;
+}
+/**
+ * Status pending: not aired and no media. missing: aired and no media. present: has active media. staged: has media waiting for a reconcile.
+ */
+export type Status = 'pending' | 'missing' | 'present' | 'staged';
+/**
+ * EpisodeRef Season and episode number. Season 0 holds specials.
+ * Example: S01E0001
+ */
+export type EpisodeRef = string;
+/**
+ * ErrorEnvelope defines model for Error.
+ */
+export interface ErrorEnvelope {
+  category: string;
+  /**
+   * Data Details that depend on kind.
+   */
+  data?: { [key: string]: any };
+  /**
+   * Kind Stable error code, for example invalid_ref, not_found, busy or internal.
+   */
+  kind: string;
+  message: string;
+}
+/**
+ * JobStatus defines model for Job.
+ */
+export interface JobStatus {
+  /**
+   * EndedAt Present once the job has finished.
+   */
+  endedAt?: string;
+  /**
+   * Error Why the job failed. Unlike the error envelope it has no category.
+   */
+  error?: JobError;
+  jobId: string;
+  kind: JobKind;
+  /**
+   * Progress The latest progress report.
+   */
+  progress?: JobProgress;
+  /**
+   * Ref Metadata ref of the series. Absent for library-wide jobs.
+   */
+  ref?: string;
+  /**
+   * Result Outcome of a succeeded job. Its shape depends on kind.
+   */
+  result?: unknown;
+  startedAt: string;
+  state: string;
+}
+/**
+ * JobError Why the job failed. Unlike the error envelope it has no category.
+ */
+export interface JobError {
+  /**
+   * Data Details that depend on kind.
+   */
+  data?: { [key: string]: any };
+  /**
+   * Kind Stable error code, for example stale_snapshot, plan_applied, not_found, busy, apply_step_failed or internal.
+   */
+  kind: string;
+  message: string;
+}
+/**
+ * JobProgress The latest progress report.
+ */
+export interface JobProgress {
+  current: number /* int */;
+  message?: string;
+  phase: string;
+  status: string;
+  /**
+   * Total -1 when unknown.
+   */
+  total: number /* int */;
+}
+/**
+ * JobAccepted defines model for JobAccepted.
+ */
+export interface JobAccepted {
+  /**
+   * JobID Pass it to get_job.
+   */
+  jobId: string;
+  kind: JobKind;
+  /**
+   * StatusURL Path to poll.
+   */
+  statusUrl: string;
+  /**
+   * StreamURL Path that streams progress as server-sent events.
+   */
+  streamUrl: string;
+  submittedAt: string;
+}
+/**
+ * JobKind defines model for JobKind.
+ */
+export type JobKind = string;
+/**
+ * MediaShow defines model for Media.
+ */
+export interface MediaShow {
+  /**
+   * Attrs Free-form values recorded when the media was staged.
+   */
+  attrs?: { [key: string]: string };
+  codec?: string;
+  /**
+   * Companions Files that belong to the media, such as subtitles.
+   */
+  companions: CompanionShow[];
+  /**
+   * Dimensions Width and height in pixels, for example 1920x1080.
+   */
+  dimensions?: string;
+  /**
+   * File series:<rel> or inbox:<rel> selector.
+   */
+  file: string;
+  modifiedAt?: string;
+  /**
+   * Resolution Resolution label, for example 1080p.
+   */
+  resolution?: string;
+  sizeBytes: number /* int64 */;
+  /**
+   * Source Example: WebRip
+   */
+  source: string;
+}
+/**
+ * ReconcileChange defines model for PlanChange.
+ */
+export interface ReconcileChange {
+  codec?: string;
+  companions?: ReconcileMove[];
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  /**
+   * From series:<rel> or inbox:<rel> selector.
+   */
+  from: string;
+  kind: string;
+  modifiedAt?: string;
+  /**
+   * Replaced The active file this change moves to trash.
+   */
+  replaced?: ReconcileReplaced;
+  /**
+   * Resolution Width and height in pixels, for example 1920x1080.
+   */
+  resolution?: string;
+  sizeBytes?: number /* int64 */;
+  /**
+   * Source Lower-case source, for example webrip.
+   */
+  source?: string;
+  stepIds?: string[];
+  /**
+   * To Path relative to the series directory, without a scheme.
+   */
+  to: string;
+}
+/**
+ * ReconcileReplaced The active file this change moves to trash.
+ */
+export interface ReconcileReplaced {
+  codec?: string;
+  companions?: ReconcileMove[];
+  /**
+   * From series:<rel> selector.
+   */
+  from: string;
+  modifiedAt?: string;
+  resolution?: string;
+  sizeBytes?: number /* int64 */;
+  /**
+   * Source Lower-case source, for example webrip.
+   */
+  source?: string;
+  stepIds?: string[];
+  /**
+   * To Path relative to the series directory, without a scheme.
+   */
+  to: string;
+}
+/**
+ * ReconcileExtraChange defines model for PlanExtra.
+ */
+export interface ReconcileExtraChange {
+  /**
+   * From inbox:<rel> selector. For a staged directory it is the absolute path on the server of the first file in it, and to is the destination of that file. Both are empty for a staged directory without files.
+   */
+  from: string;
+  id: string;
+  /**
+   * IsDir Omitted when false.
+   */
+  isDir?: boolean;
+  /**
+   * Prefix Folder below the season's Extra folder.
+   */
+  prefix?: string;
+  season: number /* int */;
+  stepIds?: string[];
+  /**
+   * To Path relative to the series directory, without a scheme.
+   */
+  to: string;
+}
+/**
+ * ReconcileMove defines model for PlanMove.
+ */
+export interface ReconcileMove {
+  /**
+   * From series:<rel> or inbox:<rel> selector.
+   */
+  from: string;
+  /**
+   * To Path relative to the series directory, without a scheme.
+   */
+  to: string;
+}
+/**
+ * ReconcileTrashChange defines model for PlanTrash.
+ */
+export interface ReconcileTrashChange {
+  codec?: string;
+  companions?: ReconcileMove[];
+  /**
+   * From series:<rel> selector.
+   */
+  from: string;
+  id: string;
+  modifiedAt?: string;
+  resolution?: string;
+  sizeBytes?: number /* int64 */;
+  /**
+   * Source Lower-case source, for example webrip.
+   */
+  source?: string;
+  stepIds?: string[];
+  /**
+   * To Path relative to the series directory, without a scheme.
+   */
+  to: string;
+}
+/**
+ * ReconcilePlan defines model for ReconcilePlan.
+ */
+export interface ReconcilePlan {
+  /**
+   * CreatedAt Present together with token.
+   */
+  createdAt?: string;
+  plan: ReconcilePlanDetail;
+  /**
+   * Token Identifies this plan for apply_series_reconcile. Absent when there is nothing to do. Planning an unchanged series again returns the same token.
+   */
+  token?: string;
+}
+/**
+ * ReconcilePlanDetail defines model for ReconcilePlan.plan.
+ */
+export interface ReconcilePlanDetail {
+  /**
+   * Changes Media that moves into place. null when there is none.
+   */
+  changes: ReconcileChange[];
+  extras?: ReconcileExtraChange[];
+  /**
+   * Series Name of the series directory. Not usable as a ref.
+   */
+  series: string;
+  /**
+   * TrashItems Files that move to trash because they were staged for it.
+   */
+  trashItems?: ReconcileTrashChange[];
+}
+/**
+ * ReindexResult Result of a library-wide reindex job.
+ */
+export interface ReindexResult {
+  /**
+   * Items Number of rows in the rebuilt index.
+   */
+  items: number /* int */;
+}
+/**
+ * ScanAllResult Result of a library-wide scan_all job.
+ */
+export interface ScanAllResult {
+  failed: number /* int */;
+  failures?: ScanAllFailure[];
+  succeeded: number /* int */;
+  total: number /* int */;
+}
+/**
+ * ScanAllFailure defines model for ScanAllResult.failures.
+ */
+export interface ScanAllFailure {
+  directory: string;
+  kind: string;
+  message: string;
+}
+/**
+ * ScanRequest defines model for ScanRequest.
+ */
+export interface ScanRequest {
+  /**
+   * MetadataOnly Skip the filesystem walk and refresh provider data only.
+   */
+  metadataOnly?: boolean;
+  /**
+   * Ordering Episode ordering to pin the series to from now on: default, official, dvd, absolute, alternate or regional. Omit it to keep the current one.
+   */
+  ordering?: string;
+  /**
+   * Refresh Probe media again even when size and modification time are unchanged.
+   */
+  refresh?: boolean;
+}
+/**
+ * ScanResult Result of a scan job.
+ */
+export interface ScanResult {
+  /**
+   * OrphanSlots Episodes that the provider no longer lists but that have recorded media. The file itself may be gone. null when there are none.
+   */
+  orphanSlots: EpisodeRef[];
+  /**
+   * Skipped Files and directories the scan ignored.
+   */
+  skipped: ScanSkip[];
+  synced: ScannedEpisode[];
+}
+/**
+ * ScanSkip defines model for ScanResult.skipped.
+ */
+export interface ScanSkip {
+  code: string;
+  /**
+   * Path series:<rel> selector.
+   */
+  path: string;
+  reason: string;
+  resolution?: string;
+  sizeBytes?: number /* int64 */;
+  source?: string;
+}
+/**
+ * ScanStatus defines model for ScanResult.synced.status.
+ */
+export type ScanStatus = 'added' | 'updated' | 'unchanged' | 'removed';
+/**
+ * ScannedEpisode defines model for ScanResult.synced.
+ */
+export interface ScannedEpisode {
+  /**
+   * Companions series:<rel> selectors.
+   */
+  companions: string[];
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  /**
+   * Path series:<rel> selector.
+   */
+  path: string;
+  /**
+   * Resolution Width and height in pixels, for example 1920x1080.
+   */
+  resolution?: string;
+  source: string;
+  status: ScanStatus;
+}
+/**
+ * SeasonShow defines model for Season.
+ */
+export interface SeasonShow {
+  /**
+   * Episodes Omitted when no episode passed the filters.
+   */
+  episodes?: EpisodeShow[];
+  /**
+   * Number Season number. 0 holds specials.
+   */
+  number: number /* int */;
+  /**
+   * Summary Counts over the episodes that passed the filters.
+   */
+  summary: SeasonSummary;
+}
+/**
+ * SeasonSummary Counts over the episodes that passed the filters.
+ */
+export interface SeasonSummary {
+  episodeCount: number /* int */;
+  missing: number /* int */;
+  pending: number /* int */;
+  present: number /* int */;
+  staged: number /* int */;
+}
+/**
+ * Show defines model for Series.
+ */
+export interface Show {
+  artwork?: ArtworkShow;
+  canonicalTitle?: string;
+  /**
+   * Directory Name of the series directory. Not usable as a ref.
+   */
+  directory: string;
+  /**
+   * Generation Increases when the identity, ordering or active media of the series change.
+   */
+  generation?: number /* int */;
+  /**
+   * IsAiring Omitted when false.
+   */
+  isAiring?: boolean;
+  lastScanned?: string;
+  preferredTitle: string;
+  /**
+   * Ref Metadata ref.
+   */
+  ref: string;
+  /**
+   * Root The series directory as a library:<rel> selector.
+   */
+  root: string;
+  seasons: SeasonShow[];
+  /**
+   * StagedExtras Files or directories the next reconcile places into a season's Extra folder.
+   */
+  stagedExtras?: ExtraItemShow[];
+  /**
+   * StagedTrash Files the next reconcile moves to trash.
+   */
+  stagedTrash?: TrashItemShow[];
+  /**
+   * Status complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+   */
+  status: ListStatus;
+  tags?: string[];
+}
+/**
+ * PosterShow defines model for Series.artwork.poster.
+ */
+export interface PosterShow {
+  language?: string;
+  thumbnailUrl?: string;
+  url: string;
+}
+/**
+ * ArtworkShow defines model for Series.artwork.
+ */
+export interface ArtworkShow {
+  poster?: PosterShow;
+}
+/**
+ * ListResult defines model for SeriesList.
+ */
+export interface ListResult {
+  /**
+   * DataChanged True when the membership or order of the filtered list changed since the cursor was issued. Changed row content does not count.
+   */
+  dataChanged?: boolean;
+  items: ListRow[];
+  /**
+   * NextCursor Present when more rows follow.
+   */
+  nextCursor?: string;
+}
+/**
+ * ListRow One series. Counts exclude specials, and episodes that have not aired unless they have active or staged media.
+ */
+export interface ListRow {
+  canonicalTitle?: string;
+  dateAdded?: string;
+  episodeCount: number /* int */;
+  episodesAvailable: number /* int */;
+  /**
+   * Error Why the row could not be computed, when status is error.
+   */
+  error?: string;
+  /**
+   * IsAiring Omitted when false.
+   */
+  isAiring?: boolean;
+  lastAired?: string;
+  lastScanned?: string;
+  posterThumbnailUrl?: string;
+  posterUrl?: string;
+  /**
+   * Ref Metadata ref. Absent for untracked directories.
+   */
+  ref?: string;
+  /**
+   * Resolutions Distinct resolutions of the active media, best first.
+   */
+  resolutions?: string[];
+  /**
+   * SearchKey Folded titles for client-side fuzzy search. Not for display.
+   */
+  searchKey?: string;
+  seasonCount: number /* int */;
+  seasonsAvailable: number /* int */;
+  /**
+   * Sources Distinct sources of the active media, best first.
+   */
+  sources?: string[];
+  /**
+   * Staged True when a regular episode has staged media. Staged specials, trash and extras do not count. Omitted when false.
+   */
+  staged?: boolean;
+  /**
+   * Status complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+   */
+  status: ListStatus;
+  tags?: string[];
+  title: string;
+}
+/**
+ * ListStatus complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+ */
+export type ListStatus = 'untracked' | 'complete' | 'incomplete' | 'error';
+/**
+ * StageResult Result of a stage job.
+ */
+export interface StageResult {
+  episodes: StageEpisodeResult[];
+  extras: StageExtraResult[];
+  /**
+   * Skipped Items that could not be staged. null when there are none.
+   */
+  skipped: StageSkip[];
+  trash: StageTrashResult[];
+}
+/**
+ * StageEpisodeResult defines model for StageResult.episodes.
+ */
+export interface StageEpisodeResult {
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  record: MediaShow;
+  status: string;
+}
+/**
+ * StageExtraResult defines model for StageResult.extras.
+ */
+export interface StageExtraResult {
+  id: string;
+  path: string;
+  prefix?: string;
+  season: number /* int */;
+}
+/**
+ * StageSkip defines model for StageResult.skipped.
+ */
+export interface StageSkip {
+  code: string;
+  kind: string;
+  path: string;
+  reason: string;
+}
+/**
+ * StageTrashResult defines model for StageResult.trash.
+ */
+export interface StageTrashResult {
+  id: string;
+  path: string;
+}
+/**
+ * ExtraItemShow defines model for StagedExtra.
+ */
+export interface ExtraItemShow {
+  addedAt?: string;
+  id: string;
+  isDir: boolean;
+  /**
+   * Path inbox:<rel> selector.
+   */
+  path: string;
+  /**
+   * Prefix Folder below the season's Extra folder.
+   */
+  prefix?: string;
+  season: number /* int */;
+}
+/**
+ * TrashItemShow defines model for StagedTrash.
+ */
+export interface TrashItemShow {
+  addedAt?: string;
+  companions?: CompanionShow[];
+  id: string;
+  modifiedAt: string;
+  /**
+   * Path series:<rel> selector.
+   */
+  path: string;
+  sizeBytes: number /* int64 */;
 }

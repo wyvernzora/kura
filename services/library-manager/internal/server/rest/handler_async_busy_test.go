@@ -22,6 +22,7 @@ import (
 	"github.com/wyvernzora/kura/services/library-manager/internal/storage/indexfile"
 	"github.com/wyvernzora/kura/services/library-manager/internal/storage/seriesfile"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
 const (
@@ -150,7 +151,7 @@ func (f *busyFixture) stagedEpisodes(t *testing.T) int {
 
 func wantAccepted(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
-	var ack jobSubmissionResponse
+	var ack api.JobAccepted
 	if err := json.Unmarshal(rec.Body.Bytes(), &ack); err != nil {
 		t.Fatalf("decode %s: %v", rec.Body, err)
 	}

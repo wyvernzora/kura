@@ -3,32 +3,11 @@ package rest
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/jobs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
-
-// jobSubmissionResponse is the 202 body for every async submission.
-type jobSubmissionResponse struct {
-	JobID       string    `json:"jobId"`
-	Kind        string    `json:"kind"`
-	StatusURL   string    `json:"statusUrl"`
-	StreamURL   string    `json:"streamUrl"`
-	SubmittedAt time.Time `json:"submittedAt"`
-}
-
-// scanRequest is the POST /api/library/v1/series/{ref}/scan body.
-type scanRequest struct {
-	Refresh      bool   `json:"refresh,omitempty"`
-	MetadataOnly bool   `json:"metadataOnly,omitempty"`
-	Ordering     string `json:"ordering,omitempty"`
-}
-
-// applyRequest is the POST /api/library/v1/series/{ref}/reconcile/apply body.
-type applyRequest struct {
-	Token string `json:"token"`
-}
 
 // stageRequest is the POST /api/library/v1/series/{ref}/stage body. Mirrors
 // workflow.StageInput; transports parse domain refs at the boundary.
@@ -64,7 +43,7 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	var req scanRequest
+	var req api.ScanRequest
 	if err := decodeOptionalJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return
@@ -84,7 +63,7 @@ func (s *Server) handleApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	var req applyRequest
+	var req api.ApplyRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return
@@ -170,7 +149,7 @@ func writeSubmission[T any](w http.ResponseWriter, job *jobs.Job[T]) {
 	}
 	id := job.ID()
 	w.Header().Set(headerJobID, id)
-	writeJSON(w, http.StatusAccepted, jobSubmissionResponse{
+	writeJSON(w, http.StatusAccepted, api.JobAccepted{
 		JobID:       id,
 		Kind:        job.Kind(),
 		StatusURL:   "/api/library/v1/jobs/" + id,

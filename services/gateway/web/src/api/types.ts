@@ -4,8 +4,9 @@
  *
  * What lives here vs. there:
  *
- *   - generated: every response struct in `pkg/api`. Edit
- *     the Go side and run `make gen-ts`.
+ *   - generated: every response struct in `pkg/api`. Edit the OpenAPI
+ *     contract, or the Go side for a type that is not in it, and run
+ *     `make gen-ts`.
  *   - this file: web-only error envelope, request bodies, and the
  *     handful of wire shapes whose Go counterparts still live as
  *     handler-local structs (HealthResponse, LibraryResponse) that
@@ -45,8 +46,7 @@ export type {
  * The REST error envelope written by writeError (kind drives the
  * union; message is always populated).
  *
- * Hand-written: the Go side lives in `internal/server/rest/errors.go`,
- * not in `pkg/api/`.
+ * Hand-written: the generated `ErrorEnvelope` requires `category`.
  */
 export interface ApiErrorEnvelope {
   kind: string;

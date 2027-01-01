@@ -28,16 +28,25 @@ GOLANGCI_LINT ?= $(shell if command -v golangci-lint >/dev/null 2>&1; then \
 DEVSERVER_IMAGE      ?= kura-devserver
 REST_DEV_PORT        ?= 8080
 
-.PHONY: build check check-gen fmt gen-openapi gen-ts install lint test vet devserver-build devserver-run
+.PHONY: build check check-gen fmt gen-openapi gen-ts gen-types install lint test vet devserver-build devserver-run
 
 build: gen-openapi
 	go build -trimpath -ldflags='$(GO_LDFLAGS)' -o bin/kura-library-manager ./cmd/kura-library-manager
+
+# gen-types regenerates the Go wire types in pkg/api/wire.gen.go from the full
+# YAML contract. Names and Go types are set in tools/oapi-codegen. The generator
+# has its own go.mod there, so that it does not raise versions the service links.
+gen-types:
+	@contract=$$(cd internal/server/rest/openapi && GOOS= GOARCH= go run ./generate -full) && \
+	  printf '%s' "$$contract" | \
+	  GOOS= GOARCH= GOWORK=off go tool -modfile=tools/oapi-codegen/go.mod oapi-codegen \
+	  -config tools/oapi-codegen/config.yaml /dev/stdin
 
 # gen-ts regenerates ../gateway/web/src/api/types.gen.ts from pkg/api.
 # The wrapper at tools/tygo runs tygo and post-processes the closed
 # string-enum aliases (Status, ListStatus, ScanStatus) into TS literal
 # unions — tygo emits them as `= string` otherwise.
-gen-ts:
+gen-ts: gen-types
 	cd tools/tygo && go run .
 	cd ../gateway/web && pnpm exec biome check --write src/api/types.gen.ts >/dev/null
 
@@ -47,13 +56,11 @@ gen-ts:
 gen-openapi:
 	GOOS= GOARCH= go generate ./internal/server/rest/openapi
 
-# check-gen regenerates and fails if the committed file drifted. Wired
-# into `check` so PRs that change response types without running gen-ts
-# fail in CI. Assumes ../gateway/web/src/api/types.gen.ts is tracked — the first
-# commit that lands tygo must include it.
+# check-gen regenerates and fails if a committed file drifted. CI runs it, so
+# a changed contract or response type without `make gen-ts` fails there.
 check-gen: gen-ts
-	@git diff --exit-code -- ../gateway/web/src/api/types.gen.ts \
-	  || (echo "types.gen.ts is stale; run 'make gen-ts' and commit the result" && exit 1)
+	@git diff --exit-code -- pkg/api/wire.gen.go ../gateway/web/src/api/types.gen.ts \
+	  || (echo "generated types are stale; run 'make gen-ts' and commit the result" && exit 1)
 
 install: build
 	go install -trimpath -ldflags='$(GO_LDFLAGS)' ./cmd/kura-library-manager

@@ -7,20 +7,12 @@ import (
 	"os"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/errkind"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
 // maxInternalMessage caps the message length for non-coded errors so
 // arbitrary upstream errors can't grow the response unbounded.
 const maxInternalMessage = 512
-
-// errorEnvelope is the wire shape for every non-2xx response. Mirrors
-// the MCP error data shape: kind + category + message, optional data.
-type errorEnvelope struct {
-	Kind     string         `json:"kind"`
-	Category string         `json:"category"`
-	Message  string         `json:"message"`
-	Data     map[string]any `json:"data,omitempty"`
-}
 
 // writeError encodes err as a JSON error envelope. The HTTP status is
 // derived from the error chain via encodeError.
@@ -36,9 +28,9 @@ func writeError(w http.ResponseWriter, err error) {
 // + Category. REST-local sentinel types (validationError, internalError)
 // map directly. Anything else collapses to a 500 internal envelope with
 // truncated message.
-func encodeError(err error) (int, errorEnvelope) {
+func encodeError(err error) (int, api.ErrorEnvelope) {
 	if coded, ok := errors.AsType[errkind.Coded](err); ok {
-		return statusForKind(coded.Kind(), coded.Category()), errorEnvelope{
+		return statusForKind(coded.Kind(), coded.Category()), api.ErrorEnvelope{
 			Kind:     coded.Kind(),
 			Category: coded.Category(),
 			Message:  coded.Error(),
@@ -46,7 +38,7 @@ func encodeError(err error) (int, errorEnvelope) {
 		}
 	}
 	if ve, ok := errors.AsType[*validationError](err); ok {
-		return http.StatusBadRequest, errorEnvelope{
+		return http.StatusBadRequest, api.ErrorEnvelope{
 			Kind:     errkind.KindInvalidRef,
 			Category: errkind.CategoryInvalidParams,
 			Message:  ve.Error(),
@@ -59,7 +51,7 @@ func encodeError(err error) (int, errorEnvelope) {
 	// host-side callers (the path is the *container's* libRoot for
 	// dockerized deploys).
 	if errors.Is(err, os.ErrNotExist) {
-		return http.StatusNotFound, errorEnvelope{
+		return http.StatusNotFound, api.ErrorEnvelope{
 			Kind:     errkind.KindNotFound,
 			Category: errkind.CategoryInvalidParams,
 			Message:  "resource not found",
@@ -69,7 +61,7 @@ func encodeError(err error) (int, errorEnvelope) {
 	if len(msg) > maxInternalMessage {
 		msg = msg[:maxInternalMessage]
 	}
-	return http.StatusInternalServerError, errorEnvelope{
+	return http.StatusInternalServerError, api.ErrorEnvelope{
 		Kind:     errkind.KindInternal,
 		Category: errkind.CategoryInternalError,
 		Message:  msg,

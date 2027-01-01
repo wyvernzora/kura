@@ -64,7 +64,7 @@ jobs:
       - name: go build
         run: go build -trimpath -o bin/kura-library-manager ./cmd/kura-library-manager
 
-  # Regenerate web/src/api/types.gen.ts and fail on drift.
+  # Regenerate pkg/api/wire.gen.go and web/src/api/types.gen.ts and fail on drift.
   gen-check:
     name: gen-ts drift
     runs-on: ubuntu-24.04
@@ -90,12 +90,5 @@ jobs:
         working-directory: services/gateway/web
         run: pnpm install --frozen-lockfile
 
-      - name: regenerate types
-        run: make -C services/library-manager gen-ts
-
-      - name: assert no drift
-        run: |
-          if ! git diff --exit-code -- services/gateway/web/src/api/types.gen.ts; then
-            echo "::error::types.gen.ts is stale; run 'make -C services/library-manager gen-ts' and commit" >&2
-            exit 1
-          fi
+      - name: assert generated types are current
+        run: make -C services/library-manager check-gen
