@@ -8,6 +8,7 @@ import threading
 import time
 from contextlib import asynccontextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
 
 import pytest
 from fastmcp import Client
@@ -16,7 +17,7 @@ import server
 
 pytestmark = pytest.mark.anyio
 
-NAME = {"in": "path", "name": "name", "required": True, "schema": {"type": "string"}}
+NAME = {"in": "path", "name": "name", "required": True, "schema": {"type": "string", "minLength": 1}}
 ANSWER = {"200": {"description": "ok", "content": {"application/json": {"schema": {"type": "object"}}}}}
 LINE = {"type": "object", "required": ["item"], "properties": {"item": {"type": "string"}}}
 OPEN = {"type": "object", "properties": {"street": {"type": "string"}}, "additionalProperties": True}
@@ -223,6 +224,22 @@ async def test_passes_listed_arguments_and_free_form_maps_on(origin, call):
     result = await call("order_fruit", {"name": "fig"} | body)
     assert result.structured_content == {"ok": None} and json.loads(result.content[0].text) == {"ok": None}
     assert json.loads(dict(origin.requests)["/shop/fruit/fig/order"]) == body
+
+
+@pytest.mark.parametrize("name", ["kind:fig", "a?b#c%d&e=f", "%41", "いちじく"])
+async def test_sends_a_path_argument_as_one_segment(origin, call, name):
+    origin.requests.clear()
+    await call("get_fruit", {"name": name})
+    [path] = [path for path, _ in origin.requests if path not in origin.answers]
+    *route, segment = path.split("/")
+    assert (route, unquote(segment)) == (["", "shop", "fruit"], name) and "?" not in segment
+
+
+@pytest.mark.parametrize("name", ["", "a/b", "a\\b", "a%2Fb", "a%252Fb", ".", "..", "%2E%2e"])
+async def test_sends_nothing_for_a_path_argument_that_could_select_another_route(origin, call, name):
+    origin.requests.clear()
+    error(await call("get_fruit", {"name": name}))
+    assert not [path for path, _ in origin.requests if path not in origin.answers]
 
 
 @pytest.mark.parametrize(
