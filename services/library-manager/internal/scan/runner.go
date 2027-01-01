@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -146,13 +147,39 @@ func (s *scanner) discoverSeriesEpisodes() ([]DiscoveredFile, []ImportSkip, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	return rejectDuplicateSlots(s.seriesDir, episodes, skipped, func(file DiscoveredFile) bool {
+	episodes, skipped, err = rejectDuplicateSlots(s.seriesDir, episodes, skipped, func(file DiscoveredFile) bool {
 		episode, ok := s.model.Episodes[file.Ref]
 		if !ok || episode.Active == nil {
 			return false
 		}
 		return episode.Active.Path == s.absRel(file.Path)
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	// After the duplicates: the other file of a slot is not adopted unasked.
+	return s.withoutStagedTrash(episodes), skipped, nil
+}
+
+// withoutStagedTrash drops the files staged as trash, companions included: the
+// next apply moves them out, and a record made now would outlive its file.
+func (s *scanner) withoutStagedTrash(files []DiscoveredFile) []DiscoveredFile {
+	trash := map[string]struct{}{}
+	for _, item := range s.model.StagedTrash {
+		trash[item.Path] = struct{}{}
+		for _, companion := range item.Companions {
+			trash[companion.Path] = struct{}{}
+		}
+	}
+	staged := func(rel string) bool {
+		_, ok := trash[s.absRel(rel)]
+		return ok
+	}
+	files = slices.DeleteFunc(files, func(file DiscoveredFile) bool { return staged(file.Path) })
+	for i := range files {
+		files[i].Companions = slices.DeleteFunc(files[i].Companions, staged)
+	}
+	return files
 }
 
 func (s *scanner) loadLocal() error {

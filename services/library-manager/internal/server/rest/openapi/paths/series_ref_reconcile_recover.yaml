@@ -1,0 +1,36 @@
+post:
+  operationId: recover_series_reconcile
+  tags: [reconcile]
+  description: |-
+    Clear the claim that a crashed apply left on a series.
+
+    Without force this clears only a claim whose holder is known to be gone.
+    Files are not touched: check what the apply already moved, and scan the
+    series afterwards.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/reconcile.yaml#/RecoverRequest"
+  responses:
+    "200":
+      description: The series has no claim now.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/reconcile.yaml#/RecoverReconcile"
+    "400":
+      $ref: "../schemas/errors.yaml#/BadSeriesRequest"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      description: The holder may still be at work (busy). force overrides this.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

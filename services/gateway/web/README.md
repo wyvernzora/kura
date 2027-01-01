@@ -11,12 +11,8 @@ image that carries all three live one level up in `services/gateway`.
 - Image: `kura-gateway`, built from `services/gateway`.
 - Upstreams via env, set on the gateway Pod: `KURA_LIBRARY_UPSTREAM` and
   `KURA_RELEASES_UPSTREAM`.
-- `src/api/types.gen.ts` is generated from the library service's `pkg/api`
-  response shapes (`make -C ../library-manager gen-ts`); CI enforces drift.
-- The release-indexer's wire types are NOT generated — tygo is wired to
-  the library service only. They are hand-written in
-  `src/api/releaseTypes.ts` and mirror
-  `services/release-indexer/pkg/api/{release,queue}.go`.
+- `src/api/gen` holds the wire types of both services, generated from their
+  OpenAPI contracts (`make gen-types`, needs Go); CI enforces drift.
 
 The SPA covers the library. The Releases page remains available in
 Storybook only. The gateway still serves the release indexer API.

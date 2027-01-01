@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -75,6 +76,7 @@ type Server struct {
 	deps      Deps
 	handler   http.Handler
 	startedAt time.Time
+	openAPI   fs.FS
 }
 
 // NewServer constructs the REST server with kura's endpoint surface.
@@ -84,7 +86,8 @@ func NewServer(deps Deps) *Server {
 	if deps.Version == "" {
 		deps.Version = defaultServerVersion
 	}
-	s := &Server{deps: deps, startedAt: time.Now()}
+	s := &Server{deps: deps, startedAt: time.Now(), openAPI: generatedOpenAPI}
+	s.warnMissingOpenAPI()
 	s.handler = s.buildRouter()
 	return s
 }

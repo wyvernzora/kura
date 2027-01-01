@@ -1,0 +1,50 @@
+post:
+  operationId: submit_release_match
+  tags: [queue]
+  description: |-
+    Submit a matcher's verdict for a claimed release.
+
+    matched records ref, suppressed records that the release is to be ignored.
+    Both end the claim, so submitting again reports stale_lease.
+
+    unmatched counts one failed attempt and keeps the lease until it expires.
+    Repeating an accepted unmatched counts another failed attempt, so do not
+    blindly retry it when the response was lost. Reaching the attempt limit
+    makes the release exhausted and ends the lease at once. An exhausted
+    release is not offered again unless an operator requeues it.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/queue.yaml#/SubmitRequest"
+  responses:
+    "200":
+      description: The verdict was recorded.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/queue.yaml#/SubmitResponse"
+    "400":
+      description: >-
+        A malformed body or unknown status (invalid_request), or a missing or
+        malformed ref for matched (invalid_ref).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      $ref: "../schemas/releases.yaml#/ReleaseNotFound"
+    "409":
+      description: >-
+        The claimToken is not the current one or its lease has ended
+        (stale_lease), or the release is no longer claimable (no_active_lease).
+        Nothing was recorded.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "413":
+      $ref: "../schemas/errors.yaml#/BodyTooLarge"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

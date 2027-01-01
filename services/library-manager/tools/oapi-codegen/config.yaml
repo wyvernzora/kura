@@ -1,0 +1,17 @@
+# Settings for the Go wire types in pkg/api/wire.gen.go. Run `make gen-types`.
+package: api
+output: pkg/api/wire.gen.go
+generate:
+  models: true
+output-options:
+  skip-prune: true
+  skip-enum-validate: true
+  prefer-skip-optional-pointer: true
+  name-normalizer: ToCamelCaseWithInitialisms
+  # The job registry stores internal/reconcile.ApplyResult as it is, and its
+  # fields have internal types.
+  exclude-schemas: [ApplyResult]
+  overlay:
+    path: tools/oapi-codegen/overlay.yaml
+compatibility:
+  always-prefix-enum-values: true

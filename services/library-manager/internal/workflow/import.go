@@ -51,6 +51,25 @@ func validateImportTarget(libRoot string, ref refs.Series, force bool) (string, 
 	return metadataPath, nil
 }
 
+// removeForImport removes series.json, if there is one, and returns what a
+// forced import keeps of it. A held claim refuses the import, but not one in a
+// file that does not load: force is the repair for such a file.
+func removeForImport(libRoot string, ref refs.Series, metadataPath string) (tags []string, generation int, err error) {
+	if existing, loadErr := seriesfile.Load(libRoot, ref); loadErr == nil {
+		if existing.InProgress != nil {
+			return nil, 0, &coord.BusyError{Scope: coord.SeriesScope(ref), Holder: *existing.InProgress}
+		}
+		tags = slices.Clone(existing.Tags)
+		generation = existing.Generation
+	} else {
+		generation = seriesfile.PeekGeneration(libRoot, ref)
+	}
+	if err := os.Remove(metadataPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, 0, err
+	}
+	return tags, generation, nil
+}
+
 // Import takes an existing directory under the library root and starts
 // tracking it. Errors out unless the directory exists and (without
 // Force) has no .kura/series.json.
@@ -78,43 +97,41 @@ func Import(ctx context.Context, deps Deps, in ImportInput) (result api.AddResul
 	if err != nil {
 		return api.AddResult{}, err
 	}
-	metadataPath, err := validateImportTarget(deps.LibRoot, ref, in.Force)
+	err = deps.Coordinator.WithSeries(ctx, ref, func() error {
+		metadataPath, err := validateImportTarget(deps.LibRoot, ref, in.Force)
+		if err != nil {
+			return err
+		}
+		if err := checkMetadataAvailable(deps, metadataRef, ref); err != nil {
+			return err
+		}
+		var preservedTags []string
+		var preservedGeneration int
+		if in.Force {
+			preservedTags, preservedGeneration, err = removeForImport(deps.LibRoot, ref, metadataPath)
+			if err != nil {
+				return err
+			}
+		}
+		progress.Update(ctx, "import", fmt.Sprintf("Writing metadata for %s", ref), 1, 0)
+		step = 1
+		model, err := seriesfile.NewFromMetadata(metadataRef, in.Ordering, metadataSeries)
+		if err != nil {
+			return err
+		}
+		model.Ref = ref
+		if in.Force {
+			model.Tags = preservedTags
+			model.Generation = preservedGeneration
+		}
+		model.RecomputeSearchKey(metadataSeries.Aliases, metadataSeries.TranslatedTitles)
+		if err := seriesfile.SaveCAS(deps.LibRoot, model, coord.NewMutator("import")); err != nil {
+			return err
+		}
+		return translateIndexDuplicate(updateIndexModel(ctx, deps, model, "import"))
+	})
 	if err != nil {
 		return api.AddResult{}, err
-	}
-	if err := checkMetadataAvailable(deps, metadataRef, ref); err != nil {
-		return api.AddResult{}, err
-	}
-	var preservedTags []string
-	var preservedGeneration int
-	if in.Force {
-		if existing, loadErr := seriesfile.Load(deps.LibRoot, ref); loadErr == nil {
-			preservedTags = slices.Clone(existing.Tags)
-			preservedGeneration = existing.Generation
-		} else {
-			preservedGeneration = seriesfile.PeekGeneration(deps.LibRoot, ref)
-		}
-		if rmErr := os.Remove(metadataPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-			return api.AddResult{}, rmErr
-		}
-	}
-	progress.Update(ctx, "import", fmt.Sprintf("Writing metadata for %s", ref), 1, 0)
-	step = 1
-	model, err := seriesfile.NewFromMetadata(metadataRef, in.Ordering, metadataSeries)
-	if err != nil {
-		return api.AddResult{}, err
-	}
-	model.Ref = ref
-	if in.Force {
-		model.Tags = preservedTags
-		model.Generation = preservedGeneration
-	}
-	model.RecomputeSearchKey(metadataSeries.Aliases, metadataSeries.TranslatedTitles)
-	if err := seriesfile.SaveCAS(deps.LibRoot, model, coord.NewMutator("import")); err != nil {
-		return api.AddResult{}, err
-	}
-	if err := updateIndexModel(ctx, deps, model, "import"); err != nil {
-		return api.AddResult{}, translateIndexDuplicate(err)
 	}
 	progress.Success(ctx, "import", fmt.Sprintf("Imported %s", ref), 1)
 	return api.AddResult{

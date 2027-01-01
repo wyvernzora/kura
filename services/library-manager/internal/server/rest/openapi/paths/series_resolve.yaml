@@ -1,0 +1,39 @@
+post:
+  operationId: resolve_series
+  tags: [series, agent]
+  description: |-
+    Resolve free text or an exact provider ref to candidate series.
+
+    Call this first whenever you have a title rather than a provider:id ref. It
+    asks the metadata provider, so it is slower than list_series, and it also
+    finds series that are not in the library.
+
+    Pick one candidate and pass its ref to the other operations. Let the user
+    choose when it is not clear which one is meant.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/resolve.yaml#/ResolveRequest"
+  responses:
+    "200":
+      description: The candidates. An unknown title or ref gives an empty list.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/resolve.yaml#/Resolution"
+    "400":
+      description: A malformed request body, or no terms.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "500":
+      description: >-
+        Internal failure. This includes every provider failure, more than ten
+        terms, only blank terms, and an exact ref next to other terms.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"

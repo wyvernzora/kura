@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/coord"
@@ -28,6 +29,35 @@ type InProgressError struct {
 func (e *InProgressError) Error() string {
 	return fmt.Sprintf("reconcile: apply for token %s is already in progress on host=%s pid=%d since %s",
 		e.Token, e.Holder.Host, e.Holder.PID, e.Holder.Started.Format(time.RFC3339))
+}
+
+// maxMissingPaths limits how many paths a SourceMissingError lists. The error
+// goes into one line of the plan log, which must stay short enough to read.
+const maxMissingPaths = 10
+
+// SourceMissingError signals that apply refused a plan before its first
+// effect because files it moves are not there, or are no longer the files that
+// were staged as trash. Paths lists the first of them in selector form; Total
+// counts all.
+type SourceMissingError struct {
+	Paths []string
+	Total int
+}
+
+func (e *SourceMissingError) add(path string) {
+	e.Total++
+	if len(e.Paths) < maxMissingPaths {
+		e.Paths = append(e.Paths, path)
+	}
+}
+
+func (e *SourceMissingError) Error() string {
+	msg := "reconcile: nothing was changed: files to move are missing, changed since they were staged as trash, or used by an earlier step of the plan: " +
+		strings.Join(e.Paths, ", ")
+	if more := e.Total - len(e.Paths); more > 0 {
+		msg += fmt.Sprintf(" and %d more", more)
+	}
+	return msg
 }
 
 // ApplyStepError wraps a per-step execution failure with the failing

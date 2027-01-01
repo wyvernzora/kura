@@ -1,0 +1,34 @@
+post:
+  operationId: ingest_releases
+  tags: [ingest]
+  description: |-
+    Store source postings that a producer outside the service collected.
+
+    Posts are stored in order, each on its own. Sending the same posts again is
+    safe, also after a failure that left a part of the batch stored.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/ingest.yaml#/IngestRequest"
+  responses:
+    "200":
+      description: What happened to the posts, and the queue afterwards.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/ingest.yaml#/IngestSummary"
+    "400":
+      description: >-
+        A malformed body, or a post without source or sourceId, named by
+        data.index (invalid_request), or more than 1000 posts (batch_too_large).
+        Nothing was stored.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "413":
+      $ref: "../schemas/errors.yaml#/BodyTooLarge"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

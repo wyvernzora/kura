@@ -1,0 +1,52 @@
+post:
+  operationId: crawl_source
+  tags: [ingest]
+  description: |-
+    Crawl one chunk of a source's listing, newest first, and store its posts.
+
+    Start without a cursor. While hasMore is true, send nextCursor with the next
+    request. The service keeps no position between requests. After a failure, send
+    the same request again: posts that were already stored count as duplicates.
+  parameters:
+    - name: source
+      in: path
+      required: true
+      schema:
+        type: string
+      example: dmhy
+  requestBody:
+    required: true
+    description: Crawl options. Send an empty object for the defaults.
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/ingest.yaml#/CrawlRequest"
+  responses:
+    "200":
+      description: The stored chunk and where to go on.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/ingest.yaml#/CrawlResult"
+    "400":
+      description: A malformed body, cursor or lookback, or a pageSize out of range (invalid_request).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      description: There is no such source (not_found). data.known lists the sources.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "413":
+      $ref: "../schemas/errors.yaml#/BodyTooLarge"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"
+    "502":
+      description: A page of the source could not be fetched or parsed (upstream_error). Nothing was stored.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"

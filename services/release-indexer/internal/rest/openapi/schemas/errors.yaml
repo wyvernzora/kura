@@ -1,0 +1,27 @@
+Error:
+  type: object
+  required: [kind, message]
+  properties:
+    kind:
+      type: string
+      description: Stable error code, for example invalid_request, not_found or internal.
+    message:
+      type: string
+    data:
+      type: object
+      description: Details that depend on kind.
+      additionalProperties: true
+
+InternalError:
+  description: Internal failure.
+  content:
+    application/json:
+      schema:
+        $ref: "#/Error"
+
+BodyTooLarge:
+  description: The request body exceeds the limit named in data.limitBytes (invalid_request).
+  content:
+    application/json:
+      schema:
+        $ref: "#/Error"

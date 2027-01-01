@@ -183,6 +183,20 @@ func (e *TrashRestoreTargetExistsError) Error() string {
 	return fmt.Sprintf("workflow: trash restore %s for %q blocked: %d target paths already exist", e.ID, e.Ref, len(e.Targets))
 }
 
+// TrashRestoreBlockedError signals a trash entry that cannot be restored as it
+// is: it holds the absolute path of a companion, which does not tell its place
+// in the series (Path is the companion in trash), or a file called like the
+// metadata of the entry (Path is its place in the series).
+type TrashRestoreBlockedError struct {
+	ID     string
+	Path   string
+	Reason string
+}
+
+func (e *TrashRestoreBlockedError) Error() string {
+	return fmt.Sprintf("workflow: trash restore %s blocked: nothing was changed: %s cannot be put back: %s; move the files of this entry by hand", e.ID, e.Path, e.Reason)
+}
+
 // InvalidCursorError signals the pagination cursor passed to List is
 // malformed (wrong length, bad encoding, or anchor missing despite a
 // matching view hash). Surfaces as KindInvalidCursor.

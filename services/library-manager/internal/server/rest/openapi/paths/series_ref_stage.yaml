@@ -1,0 +1,54 @@
+post:
+  operationId: stage_series_media
+  tags: [series, agent]
+  description: |-
+    Stage media, trash, or extras for a series. Asynchronous.
+
+    Staging records intent. Nothing moves on disk until a reconcile is planned
+    and applied. Take inbox: selectors from list_inbox and series: selectors from
+    get_series or a scan result.
+
+    A new entry takes nothing over from the entry or file it replaces: send attrs
+    and companions again, or they are gone. Only a correction of the file that the
+    episode uses now keeps its companions, but not its attrs.
+
+    The whole batch is checked first. One item that cannot be accepted, for
+    example a missing media file, or an episode that has media already without
+    replace (conflict), fails the job, and nothing is staged. A media file that
+    cannot be probed or a missing trash file is left out instead, and the job
+    still succeeds: look at skipped in its result.
+
+    Returns a jobId. Poll get_job until state is no longer running, then call
+    plan_series_reconcile to see what would move. If the same batch is already
+    being staged, its jobId is returned.
+
+    A job that failed with busy changed nothing: another operation holds the
+    series. Read the series before a new attempt, and make it only if the batch
+    still does what was meant. If it fails the same way, a crashed apply may have
+    left its claim: stop retrying and tell the operator, who runs
+    `kura reconcile recover`.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/stage.yaml#/StageRequest"
+  responses:
+    "202":
+      $ref: "../schemas/jobs.yaml#/Accepted"
+    "400":
+      description: >-
+        A malformed ref or request body, no items, or an item with a malformed
+        episode, selector or attr.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      $ref: "../schemas/jobs.yaml#/SeriesJobRunning"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

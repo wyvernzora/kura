@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { TrashEmpty, TrashSeriesEntry } from '@/api/types.gen';
+import type { TrashEmpty, TrashSeriesEntry } from '@/api/types';
 
 import {
   DEFAULT_TRASH_SORT,

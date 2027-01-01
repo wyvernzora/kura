@@ -1,0 +1,71 @@
+post:
+  operationId: apply_series_reconcile
+  tags: [reconcile, agent]
+  description: |-
+    Apply a reconcile plan. Asynchronous.
+
+    Show the plan to the user before calling this. It moves media into place
+    and replaced files into trash. The token covers the series metadata, not
+    the files. It can be spent once.
+
+    Returns a jobId. Poll get_job until state is no longer running. If an
+    apply of the same token is already running, its jobId is returned. An
+    unknown token (not_found), a spent one (plan_applied), or one that is stale
+    because the metadata changed since planning (stale_snapshot) is reported
+    there as a failed job, not by this call, and changes nothing.
+
+    not_found with error.data.paths also changed nothing: files to move are
+    missing, a file staged as trash changed on disk since it was staged, or two
+    steps of the plan use the same file. paths lists at most ten of them, total
+    counts all. If an earlier apply of this series failed with internal, or the
+    series was busy before, the files may have moved already: do nothing more
+    and report it to the user. Otherwise the same token can be used once missing
+    files are back. If they stay missing, look for the paths in get_series. Drop
+    each staged entry that names one with reset_series_staging. Keep the
+    others: a path that only an active record names needs no reset. Then scan
+    before you plan again: without a scan, planning can return the same plan.
+
+    The exception is a file staged as trash that is still there, but changed or
+    without its companion. Reset its entry. It can be a different file now: tell
+    the user what changed, and stage it as trash again only if the user still
+    wants that file gone. Do not scan before that: a scan can make it the active
+    file of its episode, which cannot be staged as trash. Then plan again.
+
+    apply_step_failed means that earlier steps may be done: files may have
+    moved while the metadata is usually the old one. The same holds for any
+    error not named above, for example internal after a timeout or a shutdown.
+    Then do not scan, plan or apply again on your own. Report the failure to
+    the user. If the job failed with busy, a crashed apply may have left its
+    claim, which the operator clears with `kura reconcile recover`.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/reconcile.yaml#/ApplyRequest"
+  responses:
+    "202":
+      $ref: "../schemas/jobs.yaml#/Accepted"
+    "400":
+      description: A malformed ref or request body, or an empty token.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      description: >-
+        Another job is running for this series (busy), and nothing was started.
+        data.existing names it. Poll get_job with data.existing.jobId until that
+        job has finished. If it was an apply that failed, follow the failure
+        guidance above instead. Otherwise the token is usually stale by then, so
+        plan again and show the new plan to the user.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

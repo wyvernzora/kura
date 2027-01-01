@@ -1,0 +1,92 @@
+get:
+  operationId: list_inbox
+  tags: [inbox, agent]
+  description: |-
+    List files in the download inbox that wait for staging.
+
+    path may name a directory or one exact file. Pass the returned selectors on
+    unchanged when you stage media. A file that is neither in the inbox nor in
+    the series directory cannot be staged: if one is needed, ask the user to move
+    it into the inbox.
+  parameters:
+    - name: path
+      in: query
+      description: >-
+        Directory or file to list, relative to the inbox root and without the
+        inbox: prefix. Omit it for the root.
+      schema:
+        type: string
+    - name: recursive
+      in: query
+      description: true walks subdirectories.
+      schema:
+        type: boolean
+        default: false
+    - name: depth
+      in: query
+      description: Levels to walk when recursive is true. 0 means the default.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 5
+        default: 3
+    - name: limit
+      in: query
+      description: Most entries to return. 0 means the default.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 5000
+        default: 500
+    - name: kind
+      in: query
+      description: Return only entries of this kind.
+      schema:
+        type: string
+        enum: [file, dir, symlink]
+    - name: name_glob
+      in: query
+      description: >-
+        Shell pattern for the entry name, without its directory. It knows
+        *, ? and [...].
+      schema:
+        type: string
+      example: "*.mkv"
+    - name: include_hidden
+      in: query
+      description: true also returns dotfiles and unfinished downloads.
+      schema:
+        type: boolean
+        default: false
+  responses:
+    "200":
+      description: The listing.
+      headers:
+        ETag:
+          $ref: "../schemas/caching.yaml#/ETag"
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/inbox.yaml#/InboxList"
+    "304":
+      $ref: "../schemas/caching.yaml#/NotModified"
+    "400":
+      description: >-
+        A malformed or too large depth or limit, a malformed name_glob, or a path
+        that leaves the inbox or is a symlink.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "404":
+      description: The path does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "500":
+      description: Internal failure. This includes an unknown kind.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"

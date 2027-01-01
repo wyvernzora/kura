@@ -1,0 +1,162 @@
+JobId:
+  description: The jobId of the response body.
+  schema:
+    type: string
+
+JobParameter:
+  name: job
+  in: path
+  required: true
+  description: The jobId returned when the job was started.
+  schema:
+    type: string
+    pattern: "^[a-zA-Z0-9_\\-]{1,128}$"
+
+BadJobId:
+  description: A malformed job id.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/ErrorEnvelope"
+
+JobNotFound:
+  description: No such job, or it is no longer kept.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/ErrorEnvelope"
+
+SeriesJobRunning:
+  description: >-
+    Another job is running for this series (busy), and nothing was started.
+    data.existing names it. Poll get_job with data.existing.jobId until that job
+    has finished, then submit again. For a stage, read the series with get_series
+    first: with replace, a stage overwrites what the other job staged, with its
+    attrs and companions. Submit it again only if it still does what was meant.
+    If the other job was an apply that failed, follow the failure guidance of
+    apply_series_reconcile instead.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/ErrorEnvelope"
+
+LibraryJobRunning:
+  description: >-
+    Another library-wide job is running (busy), and nothing was started.
+    data.existing names it.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/ErrorEnvelope"
+
+Accepted:
+  description: The job to poll with get_job.
+  headers:
+    X-Kura-Job-Id:
+      $ref: "#/JobId"
+  content:
+    application/json:
+      schema:
+        $ref: "#/JobAccepted"
+
+JobAccepted:
+  type: object
+  required: [jobId, kind, statusUrl, streamUrl, submittedAt]
+  properties:
+    jobId:
+      type: string
+      description: Pass it to get_job.
+    kind:
+      $ref: "#/JobKind"
+    statusUrl:
+      type: string
+      description: Path to poll.
+    streamUrl:
+      type: string
+      description: Path that streams progress as server-sent events.
+    submittedAt:
+      type: string
+      format: date-time
+
+JobKind:
+  type: string
+  enum: [scan, scan_all, stage, reconcile_apply, reindex]
+
+JobStatus:
+  type: object
+  required: [jobId, kind, state, startedAt]
+  properties:
+    jobId:
+      type: string
+    kind:
+      $ref: "#/JobKind"
+    ref:
+      type: string
+      description: Metadata ref of the series. Absent for library-wide jobs.
+    state:
+      type: string
+      enum: [running, succeeded, failed]
+    startedAt:
+      type: string
+      format: date-time
+    endedAt:
+      type: string
+      format: date-time
+      description: Present once the job has finished.
+    progress:
+      $ref: "#/JobProgress"
+    result:
+      description: Outcome of a succeeded job. Its shape depends on kind.
+      anyOf:
+        - $ref: "scan.yaml#/ScanResult"
+        - $ref: "scan.yaml#/ScanAllResult"
+        - $ref: "stage.yaml#/StageResult"
+        - $ref: "reconcile.yaml#/ApplyResult"
+        - $ref: "#/ReindexResult"
+    error:
+      $ref: "#/JobError"
+
+JobProgress:
+  type: object
+  description: The latest progress report.
+  required: [phase, status, current, total]
+  properties:
+    phase:
+      type: string
+    status:
+      type: string
+      enum: [start, update, success, failure]
+    message:
+      type: string
+    current:
+      type: integer
+    total:
+      type: integer
+      description: -1 when unknown.
+
+JobError:
+  type: object
+  description: >-
+    Why the job failed. Unlike the error envelope it has no category.
+  required: [kind, message]
+  properties:
+    kind:
+      type: string
+      description: >-
+        Stable error code, for example stale_snapshot, plan_applied,
+        not_found, busy, apply_step_failed or internal.
+    message:
+      type: string
+    data:
+      type: object
+      description: Details that depend on kind.
+      additionalProperties: true
+
+ReindexResult:
+  type: object
+  description: Result of a library-wide reindex job.
+  required: [items]
+  properties:
+    items:
+      type: integer
+      description: Number of rows in the rebuilt index.

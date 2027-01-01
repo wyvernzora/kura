@@ -20,7 +20,7 @@ surfaces unless noted. **Surface** columns: CLI, MCP, REST.
 | Operation | Surface | Reason for exclusions | Purpose |
 |---|---|---|---|
 | `add <selector> [--directory NAME]` | CLI + MCP + REST | — | Register a new series in the library: resolve metadata, create a directory, and initialize metadata. `--directory` overrides the directory name. |
-| `import <directory> [terms...]` | CLI + MCP + REST | — | Register identity on an existing untracked directory under library root. CLI and REST expose `force` to overwrite a corrupted `.kura/series.json`; MCP does not. |
+| `import <directory> [terms...]` | CLI + MCP + REST | — | Register identity on an existing untracked directory under library root. CLI and REST expose `force` to overwrite a corrupted `.kura/series.json`; MCP does not. `force` waits for an apply that runs in the server, and then replaces the metadata. It fails with `busy` only if the file holds a claim that a crash left over, or one of another host. |
 | `scan <selector>` | CLI + MCP + REST | — | Re-sync local metadata with current reality. Hard-fails if the provider is unreachable. Job-shaped. |
 | `stage episode|trash|extra ...` | CLI + MCP + REST | — | Record staged intent for episode media, queued trash, or extras. Files are not moved. |
 | `reset <selector> [--episode S01E03 \| --trash ULID \| --extra ULID \| --all]` | CLI + MCP + REST | — | Remove staged record(s). Does not touch staged files on disk. |
@@ -117,7 +117,7 @@ filters.
 | Verb | Purpose |
 |------|---------|
 | `kura reindex` | Rebuild `.kura/index.jsonl` source snapshots from per-series metadata. |
-| `kura reconcile recover <selector> [--force]` | Clear a stuck `in_progress` claim. Without `--force`, only breaks claims whose holder process is gone on the same host. |
+| `kura reconcile recover <selector> [--force --confirm]` | Clear a stuck `in_progress` claim. Without `--force`, only breaks claims of this host whose apply no longer runs. |
 
 ## Output
 

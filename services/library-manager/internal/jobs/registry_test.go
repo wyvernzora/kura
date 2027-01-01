@@ -32,7 +32,7 @@ func TestSubmit_NewJobIsTrackedAndStartsRunning(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	started := make(chan struct{})
 	finish := make(chan struct{})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-a"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-a"), nil, func(ctx context.Context) (int, error) {
 		close(started)
 		<-finish
 		return 42, nil
@@ -69,7 +69,7 @@ func TestSubmit_NewJobIsTrackedAndStartsRunning(t *testing.T) {
 func TestSubmit_FailedTerminalCarriesError(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	want := errors.New("boom")
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-b"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-b"), nil, func(ctx context.Context) (int, error) {
 		return 0, want
 	})
 	_, err := j.Wait(context.Background())
@@ -85,12 +85,12 @@ func TestSubmit_SameKindDeDupesReturnsExistingJob(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	finish := make(chan struct{})
 	var spawned int32
-	first := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-c"), func(ctx context.Context) (int, error) {
+	first := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-c"), nil, func(ctx context.Context) (int, error) {
 		atomic.AddInt32(&spawned, 1)
 		<-finish
 		return 7, nil
 	})
-	second := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-c"), func(ctx context.Context) (int, error) {
+	second := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-c"), nil, func(ctx context.Context) (int, error) {
 		atomic.AddInt32(&spawned, 1)
 		return 99, nil
 	})
@@ -110,14 +110,45 @@ func TestSubmit_SameKindDeDupesReturnsExistingJob(t *testing.T) {
 	}
 }
 
+func TestSubmit_DifferentInputReturnsBusyAndNeverRuns(t *testing.T) {
+	type input struct{ Items []string }
+	r := newTestRegistry(t, jobs.Config{})
+	finish := make(chan struct{})
+	first := jobs.Submit(r, context.Background(), jobs.KindStage, mustSeries(t, "show-c2"), input{Items: []string{"a"}}, func(ctx context.Context) (int, error) {
+		<-finish
+		return 7, nil
+	})
+	second := jobs.Submit(r, context.Background(), jobs.KindStage, mustSeries(t, "show-c2"), input{Items: []string{"b"}}, func(ctx context.Context) (int, error) {
+		t.Error("rejected submission must not run")
+		return 0, nil
+	})
+	close(finish)
+	if second.IsTracked() {
+		t.Error("rejected submission must return an untracked job")
+	}
+	_, err := second.Wait(context.Background())
+	var busy *jobs.JobBusyError
+	if !errors.As(err, &busy) {
+		t.Fatalf("Wait err = %v, want *JobBusyError", err)
+	}
+	if busy.Existing.JobID != first.ID() || busy.Existing.Kind != jobs.KindStage {
+		t.Fatalf("BusyError.Existing = %+v, want stage job %s", busy.Existing, first.ID())
+	}
+	// Shutdown waits for every spawned goroutine, so a wrongly started
+	// job would have reported itself by now.
+	if stuck := r.Shutdown(2 * time.Second); stuck != 0 {
+		t.Fatalf("stuck jobs = %d", stuck)
+	}
+}
+
 func TestSubmit_CrossKindReturnsBusyFailed(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
 	finish := make(chan struct{})
-	first := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-d"), func(ctx context.Context) (int, error) {
+	first := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-d"), nil, func(ctx context.Context) (int, error) {
 		<-finish
 		return 1, nil
 	})
-	second := jobs.Submit(r, context.Background(), jobs.KindReconcileApply, mustSeries(t, "show-d"), func(ctx context.Context) (int, error) {
+	second := jobs.Submit(r, context.Background(), jobs.KindReconcileApply, mustSeries(t, "show-d"), nil, func(ctx context.Context) (int, error) {
 		t.Fatal("cross-kind submission must not spawn a goroutine")
 		return 0, nil
 	})
@@ -141,12 +172,12 @@ func TestSubmit_CrossKindReturnsBusyFailed(t *testing.T) {
 
 func TestSubmit_AfterTerminalAllowsResubmission(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
-	first := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-e"), func(ctx context.Context) (int, error) {
+	first := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-e"), nil, func(ctx context.Context) (int, error) {
 		return 1, nil
 	})
 	first.Wait(context.Background())
 	// First terminal; bySeries entry should be cleared. Second submission spawns fresh.
-	second := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-e"), func(ctx context.Context) (int, error) {
+	second := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-e"), nil, func(ctx context.Context) (int, error) {
 		return 2, nil
 	})
 	if first.ID() == second.ID() {
@@ -160,7 +191,7 @@ func TestSubmit_AfterTerminalAllowsResubmission(t *testing.T) {
 
 func TestSubmit_TimeoutTerminatesWithJobTimeoutError(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{JobTimeout: 50 * time.Millisecond})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-f"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-f"), nil, func(ctx context.Context) (int, error) {
 		<-ctx.Done()
 		return 0, ctx.Err()
 	})
@@ -179,7 +210,7 @@ func TestSubmit_TimeoutTerminatesWithJobTimeoutError(t *testing.T) {
 
 func TestSubmit_ProgressCapturedOnJob(t *testing.T) {
 	r := newTestRegistry(t, jobs.Config{})
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-g"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-g"), nil, func(ctx context.Context) (int, error) {
 		progress.Update(ctx, "scan", "midway", 5, 10)
 		return 1, nil
 	})
@@ -217,7 +248,7 @@ func TestSubmit_ProgressForwardedToCallerReporter(t *testing.T) {
 		atomic.AddInt32(&seen, 1)
 	})
 
-	j := jobs.Submit(r, callerCtx, jobs.KindScan, mustSeries(t, "show-i"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, callerCtx, jobs.KindScan, mustSeries(t, "show-i"), nil, func(ctx context.Context) (int, error) {
 		progress.Update(ctx, "scan", "midway", 1, 1)
 		return 0, nil
 	})
@@ -239,7 +270,7 @@ func TestSubmit_NoCallerReporter_NoForwarding(t *testing.T) {
 	r := jobs.NewRegistry(registryParent, jobs.Config{}, nil)
 	t.Cleanup(func() { r.Shutdown(2 * time.Second) })
 
-	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-i2"), func(ctx context.Context) (int, error) {
+	j := jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-i2"), nil, func(ctx context.Context) (int, error) {
 		progress.Update(ctx, "scan", "midway", 1, 1)
 		return 0, nil
 	})
@@ -254,7 +285,7 @@ func TestShutdown_CancelsInFlightJobs(t *testing.T) {
 	r := jobs.NewRegistry(context.Background(), jobs.Config{}, nil)
 	started := make(chan struct{})
 	done := make(chan struct{})
-	jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-h"), func(ctx context.Context) (int, error) {
+	jobs.Submit(r, context.Background(), jobs.KindScan, mustSeries(t, "show-h"), nil, func(ctx context.Context) (int, error) {
 		close(started)
 		<-ctx.Done()
 		close(done)

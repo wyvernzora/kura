@@ -178,8 +178,15 @@ if (typeof window !== 'undefined') {
         return jsonResponse({ ref, tags });
       }
 
-      // POST /api/library/v1/series/{ref}/scan → return a job handle ack.
+      // POST /api/library/v1/series/{ref}/scan → return a job handle ack,
+      // or the busy rejection for the `storybook-busy` series.
       if (method === 'POST' && /\/api\/library\/v1\/series\/.+\/scan$/.test(url)) {
+        if (url.includes('storybook-busy')) {
+          return jsonResponse(
+            { kind: 'busy', message: 'series Show busy: stage job sb-stage already running' },
+            409,
+          );
+        }
         const jobId = `sb-mock-${Math.random().toString(36).slice(2, 10)}`;
         return jsonResponse(
           {

@@ -1,0 +1,128 @@
+get:
+  operationId: list_series
+  tags: [series, agent]
+  description: |-
+    List tracked series with optional filters.
+
+    Filters are conjunctive: status, airing and tags all narrow the same
+    page. Rows are sorted by title. Page with nextCursor, and send the same
+    filters with it: a cursor marks a position in the filtered list that
+    produced it. If the membership or order of that list changed in the
+    meantime the response carries dataChanged, and paging resumes after the
+    last row seen, or from the beginning when that row is gone.
+
+    This reads the library index only and never contacts the metadata
+    provider.
+  parameters:
+    - name: status
+      in: query
+      description: >-
+        Comma-separated list statuses to admit. Allowed values: complete,
+        incomplete, error, untracked. Any other value, including an empty
+        one, is rejected. Do not put spaces around the commas.
+      schema:
+        type: string
+      example: incomplete,error
+    - name: airing
+      in: query
+      description: >-
+        true admits only series that are currently airing, false only those
+        that are not. Omit it for both.
+      schema:
+        type: boolean
+    - name: tags
+      in: query
+      description: >-
+        Space-delimited tag expressions, all of which must hold. A plain tag
+        must be present on the series, a !tag must be absent. Tags are
+        lower-cased.
+      schema:
+        type: string
+      example: priority:high !maintenance:disabled
+    - name: limit
+      in: query
+      description: >-
+        Page size. 0 means the default. Values above 1000 are clamped to
+        1000.
+      schema:
+        type: integer
+        minimum: 0
+        default: 100
+    - name: cursor
+      in: query
+      description: Opaque nextCursor of the previous page. Omit it for the first page.
+      schema:
+        type: string
+  responses:
+    "200":
+      description: One page of series.
+      headers:
+        ETag:
+          $ref: "../schemas/caching.yaml#/ETag"
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/series.yaml#/ListResult"
+    "304":
+      $ref: "../schemas/caching.yaml#/NotModified"
+    "400":
+      description: An invalid status, airing or limit value.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "422":
+      description: A malformed tag (invalid_tag) or cursor (invalid_cursor).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"
+    "503":
+      description: The library index is still being rebuilt (server_not_ready). Retry later.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+
+post:
+  operationId: add_series
+  tags: [series, agent]
+  description: |-
+    Add a new series to the library.
+
+    Creates the series directory and writes its metadata from the provider. The
+    ref must be exact: call resolve_series first if you only have a title. Use
+    import_series instead when the directory already exists.
+
+    This is not idempotent: a second call for the same ref conflicts.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/library.yaml#/AddRequest"
+  responses:
+    "201":
+      description: The series is tracked now. It has no media yet.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/library.yaml#/AddResult"
+    "400":
+      description: A malformed request body, ref or directory name.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "409":
+      description: The directory exists already, or the library tracks this ref (conflict).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "422":
+      $ref: "../schemas/errors.yaml#/UnsupportedProvider"
+    "500":
+      $ref: "../schemas/errors.yaml#/ProviderFailure"

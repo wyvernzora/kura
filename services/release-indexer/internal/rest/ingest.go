@@ -17,11 +17,6 @@ import (
 // stream. n8n keeps batches modest; this is the boundary backstop.
 const maxBatchPosts = 1000
 
-// ingestRequest is the POST /api/releases/v1/ingest request body.
-type ingestRequest struct {
-	Posts []api.RawPost `json:"posts"`
-}
-
 func (h *Handler) handleIngest(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	if r.Method != http.MethodPost {
@@ -35,7 +30,7 @@ func (h *Handler) handleIngest(w http.ResponseWriter, r *http.Request) {
 		h.metrics.IngestBatch(0, "error")
 		return
 	}
-	var req ingestRequest
+	var req api.IngestRequest
 	if err := decodeJSON(body, &req); err != nil {
 		h.metrics.IngestBatch(0, "error")
 		h.log(r, slog.LevelInfo, "ingest rejected", "reason", "invalid_body", "err", err)

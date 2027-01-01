@@ -151,7 +151,7 @@ func launchServerTransports(
 
 // runStartupRecoverySweep clears stale same-host CAS claims left
 // behind by a previous server instance that died mid-`reconcile apply`
-// (OOMKill, eviction, rolling update). Without this, the next pod
+// (OOMKill, eviction). Without this, the next pod
 // inherits the dead claim and every subsequent apply on that series
 // surfaces BusyError until an operator manually runs
 // `kura reconcile recover`.

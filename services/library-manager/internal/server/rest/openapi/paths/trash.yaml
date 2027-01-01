@@ -1,0 +1,44 @@
+get:
+  operationId: list_trash
+  tags: [trash]
+  description: List the trash of every series in the library index.
+  parameters:
+    - $ref: "../schemas/trash.yaml#/OlderThan"
+  responses:
+    "200":
+      description: The trash.
+      headers:
+        ETag:
+          $ref: "../schemas/caching.yaml#/ETag"
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/trash.yaml#/TrashList"
+    "304":
+      $ref: "../schemas/caching.yaml#/NotModified"
+    "400":
+      $ref: "../schemas/trash.yaml#/BadTrashRequest"
+    "500":
+      $ref: "../schemas/trash.yaml#/IndexFailure"
+
+delete:
+  operationId: empty_trash
+  tags: [trash]
+  description: |-
+    Delete the trash of every series in the library index for good.
+
+    The files cannot be restored afterwards. A failure in one series does not
+    stop the others: look at failures.
+  parameters:
+    - $ref: "../schemas/trash.yaml#/OlderThan"
+  responses:
+    "200":
+      description: What was deleted, and what failed.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/trash.yaml#/TrashEmpty"
+    "400":
+      $ref: "../schemas/trash.yaml#/BadTrashRequest"
+    "500":
+      $ref: "../schemas/trash.yaml#/IndexFailure"

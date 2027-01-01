@@ -22,8 +22,8 @@ type StartupRecoveryResult struct {
 // reconcile.Recover (without Force) against each one. The intent is to
 // auto-clear claims left over from a previous server instance that
 // died mid-flight: the new instance shares the same KURA_HOST_ID
-// stamp, so coord.IsStaleHolder can detect the dead PID and free the
-// claim without operator intervention.
+// stamp, so coord.IsStaleHolder can tell that the claim is dead, also
+// when both instances have the same PID.
 //
 // Cross-host stale claims and live same-host claims are reported as
 // Busy but not cleared — those still need a deliberate

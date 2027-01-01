@@ -1,4 +1,4 @@
-import type { TrashCompanion, TrashEntry, TrashList, TrashSeriesEntry } from '@/api/types.gen';
+import type { TrashCompanion, TrashEntry, TrashList, TrashSeriesEntry } from '@/api/types';
 
 /**
  * Trash fixtures for the `/trash` stories and the Storybook fetch mock.

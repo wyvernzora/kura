@@ -419,11 +419,10 @@ async function executeSeries(this: IExecuteFunctions): Promise<INodeExecutionDat
 
 	if (operation === 'scanAll') {
 		// Library-wide, so it runs once per node execution rather than once
-		// per item: fanning it out over N input items would submit N library
-		// scans. The server does not reject those — same-kind submissions
-		// join the running job, and a cross-kind collision (a concurrent
-		// reindex) acks 202 with an empty job id — so the single submission
-		// here is what keeps the behaviour well defined.
+		// per item: fanning it out over N input items would run N library
+		// scans. An identical scan that is already running is joined; any
+		// other running library-wide job (a reindex, or a scan with other
+		// options) answers 409 busy, which fails the node.
 		const body: IDataObject = {
 			metadataOnly: this.getNodeParameter('metadataOnly', 0) as boolean,
 			refresh: this.getNodeParameter('refresh', 0) as boolean,
@@ -440,7 +439,7 @@ async function executeSeries(this: IExecuteFunctions): Promise<INodeExecutionDat
 			return [[{ json: status }]];
 		} catch (error) {
 			if (this.continueOnFail()) {
-				return [[{ json: { error: (error as Error).message } }]];
+				return [[{ json: { error: errorText(error) } }]];
 			}
 			throw new NodeApiError(this.getNode(), error as JsonObject);
 		}
@@ -467,7 +466,7 @@ async function executeSeries(this: IExecuteFunctions): Promise<INodeExecutionDat
 				out.push({ json: result, pairedItem: { item: i } });
 			} catch (error) {
 				if (this.continueOnFail()) {
-					out.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
+					out.push({ json: { error: errorText(error) }, pairedItem: { item: i } });
 					continue;
 				}
 				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
@@ -904,6 +903,12 @@ function submitInfohash(body: IDataObject): string {
 function submitRef(body: IDataObject): string {
 	const ref = body.ref;
 	return typeof ref === 'string' ? ref : '';
+}
+
+// n8n keeps the server's own text in description, behind a generic message.
+function errorText(error: unknown): string {
+	const { message, description } = error as NodeApiError;
+	return description ? `${message}: ${description}` : message;
 }
 
 function statusCode(error: unknown): number | undefined {

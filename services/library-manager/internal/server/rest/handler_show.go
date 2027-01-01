@@ -16,7 +16,8 @@ import (
 // ref; the server resolves to the storage SeriesRef via the index.
 // SeriesRef in the path is rejected.
 //
-// Query: episodes, status (csv), source (csv), resolution (csv).
+// Query: episodes, status, source and resolution; the last three accept
+// comma-separated values, repeated parameters, or both.
 //
 // Response: api.Show, content-derived ETag.
 func (s *Server) handleShow(w http.ResponseWriter, r *http.Request) {
@@ -53,9 +54,9 @@ func (s *Server) handleShow(w http.ResponseWriter, r *http.Request) {
 		in.Episodes = sel
 	}
 
-	in.Status = parseStatusFilter(q["status"])
-	in.Source = q["source"]
-	in.Resolution = q["resolution"]
+	in.Status = parseStatusFilter(splitCSV(q["status"]))
+	in.Source = splitCSV(q["source"])
+	in.Resolution = splitCSV(q["resolution"])
 
 	result, err := workflow.Show(r.Context(), s.deps.Workflow, in)
 	if err != nil {

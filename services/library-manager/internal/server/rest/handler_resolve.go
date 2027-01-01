@@ -4,15 +4,11 @@ import (
 	"net/http"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
-// resolveRequest is the POST /api/library/v1/series/resolve body.
-type resolveRequest struct {
-	Terms []string `json:"terms"`
-}
-
 func (s *Server) handleResolve(w http.ResponseWriter, r *http.Request) {
-	var req resolveRequest
+	var req api.ResolveRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return

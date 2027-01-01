@@ -1,0 +1,11 @@
+get:
+  operationId: get_library
+  tags: [library]
+  description: Get a summary of the library and the server.
+  responses:
+    "200":
+      description: The summary.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/library.yaml#/LibraryResponse"

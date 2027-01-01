@@ -39,8 +39,9 @@ type ScanAllInput struct {
 //
 // Keyed on refs.Series{} (zero series): the registry's cross-kind
 // busy rejection naturally enforces "one library-wide job at a time"
-// — submitting ScanAll while Reindex is running (or vice versa)
-// returns *JobBusyError without spawning.
+// — submitting ScanAll while Reindex is running (or vice versa), or
+// while a ScanAll with other options is running, returns
+// *JobBusyError without spawning.
 //
 // Per-series failures do NOT terminate the job. The job succeeds with
 // a ScanAllResult that tallies succeeded/failed and carries
@@ -51,7 +52,10 @@ type ScanAllInput struct {
 // error classes, so skipping them defeats the purpose. Only untracked
 // rows are skipped.
 func ScanAll(ctx context.Context, deps Deps, in ScanAllInput) *jobs.Job[api.ScanAllResult] {
-	return jobs.Submit(deps.Jobs, ctx, jobs.KindScanAll, refs.Series{}, func(jobCtx context.Context) (api.ScanAllResult, error) {
+	// Concurrency only shapes resource use, so it must not block a join.
+	identity := in
+	identity.Concurrency = 0
+	return jobs.Submit(deps.Jobs, ctx, jobs.KindScanAll, refs.Series{}, identity, func(jobCtx context.Context) (api.ScanAllResult, error) {
 		return runScanAll(jobCtx, deps, in)
 	})
 }

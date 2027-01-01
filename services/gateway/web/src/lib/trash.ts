@@ -1,4 +1,4 @@
-import type { TrashEmpty, TrashSeriesEntry } from '@/api/types.gen';
+import type { TrashEmpty, TrashSeriesEntry } from '@/api/types';
 import { formatBytesDecimal, formatCompactAge, formatStampUTC } from '@/lib/format';
 
 /**

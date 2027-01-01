@@ -1,0 +1,46 @@
+InboxList:
+  type: object
+  required: [path, entries]
+  properties:
+    path:
+      type: string
+      description: inbox:<rel> selector of the listed path. Empty for the inbox root.
+    entries:
+      type: array
+      description: Newest first.
+      items:
+        $ref: "#/InboxEntry"
+    truncated:
+      type: boolean
+      description: True when limit cut the listing. Omitted when false.
+    elidedCount:
+      type: integer
+      description: Number of entries that were cut.
+    hint:
+      type: array
+      description: >-
+        Ways to narrow a truncated listing. The text calls the name_glob
+        parameter nameGlob.
+      items:
+        type: string
+
+InboxEntry:
+  type: object
+  required: [path, kind]
+  properties:
+    path:
+      type: string
+      description: inbox:<rel> selector.
+    kind:
+      type: string
+      enum: [file, dir, symlink]
+    sizeBytes:
+      type: integer
+      format: int64
+      description: Size of a file. Omitted for anything else and for an empty file.
+    modifiedAt:
+      type: string
+      format: date-time
+    symlinkTarget:
+      type: string
+      description: Literal target of a symlink. It may point outside the inbox.

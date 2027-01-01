@@ -49,8 +49,8 @@ type ApplyInput struct {
 // both success and failure. AppliedStepIDs lists step IDs in execution
 // order; FailedStep is non-nil only when a step-execution failure
 // triggered the error return. Pre-flight failures (snapshot stale,
-// claim contention) leave FailedStep nil — those did not touch any
-// step.
+// missing source, claim contention) leave FailedStep nil — those did
+// not touch any step.
 //
 // On partial failure, series.json reflects pre-apply state — post-state
 // mutations (staged → active promotion, stagedTrash drain, stagedExtras
@@ -79,7 +79,8 @@ type FailedStepRef struct {
 	ErrMessage string
 }
 
-// Apply executes the plan: acquire claim, write trashfile.Meta per
+// Apply executes the plan: check that every source file is there,
+// acquire claim, write trashfile.Meta per
 // trash step, iterate steps in order (file_move / dir_remove), append
 // per-step events, then post-apply state + SaveCAS + claim release.
 // Wrapped in coord.WithSeries (no retry) since side effects are not
@@ -164,6 +165,23 @@ func applyLocked(ctx context.Context, deps Deps, in ApplyInput) (ApplyResult, er
 		recordFailure(log, in.Log, deps.Now(), 0, err)
 		return base, err
 	}
+	exec := &executor{
+		deps:      deps,
+		in:        in,
+		seriesDir: seriesDir.Path(),
+		log:       log,
+	}
+	if err := exec.checkSources(); err != nil {
+		recordFailure(log, in.Log, deps.Now(), 0, err)
+		log.Error("apply failed", "phase", "sources", "err", err)
+		return base, err
+	}
+	// From here on, even a cancelled apply changes series.json and so spends
+	// the token.
+	if err := ctx.Err(); err != nil {
+		recordFailure(log, in.Log, deps.Now(), 0, err)
+		return base, err
+	}
 	holder, claimErr := acquireClaim(deps, preLoaded, in.Plan.Header.Token)
 	if claimErr != nil {
 		recordFailure(log, in.Log, deps.Now(), 0, claimErr)
@@ -180,13 +198,6 @@ func applyLocked(ctx context.Context, deps Deps, in ApplyInput) (ApplyResult, er
 		}
 	}()
 
-	exec := &executor{
-		deps:      deps,
-		in:        in,
-		seriesDir: seriesDir.Path(),
-		holder:    holder,
-		log:       log,
-	}
 	if err := exec.writeTrashMetas(); err != nil {
 		recordFailure(log, in.Log, deps.Now(), 0, err)
 		log.Error("apply failed", "phase", "trash-meta", "err", err)
@@ -338,7 +349,6 @@ type executor struct {
 	deps      Deps
 	in        ApplyInput
 	seriesDir string
-	holder    coord.Holder
 	log       *slog.Logger
 }
 

@@ -1,0 +1,55 @@
+get:
+  operationId: list_series_trash
+  tags: [trash]
+  description: List the trash of one series.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+    - $ref: "../schemas/trash.yaml#/OlderThan"
+  responses:
+    "200":
+      description: The trash. series is empty when no entry matches.
+      headers:
+        ETag:
+          $ref: "../schemas/caching.yaml#/ETag"
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/trash.yaml#/TrashList"
+    "304":
+      $ref: "../schemas/caching.yaml#/NotModified"
+    "400":
+      $ref: "../schemas/trash.yaml#/BadTrashRequest"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"
+
+delete:
+  operationId: empty_series_trash
+  tags: [trash]
+  description: |-
+    Delete the trash of one series for good.
+
+    The files cannot be restored afterwards.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+    - $ref: "../schemas/trash.yaml#/OlderThan"
+  responses:
+    "200":
+      description: What was deleted.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/trash.yaml#/TrashEmpty"
+    "400":
+      $ref: "../schemas/trash.yaml#/BadTrashRequest"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      $ref: "../schemas/errors.yaml#/SeriesHeld"
+    "500":
+      description: Internal failure. Some entries may be deleted already.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"

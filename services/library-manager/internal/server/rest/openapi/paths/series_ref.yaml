@@ -1,0 +1,104 @@
+get:
+  operationId: get_series
+  tags: [series, agent]
+  description: |-
+    Get one series with its seasons, episodes and media state.
+
+    Use the episodes selector (for example S1 or S1E3-5) to narrow a large
+    series. The status, source and resolution filters narrow the episodes
+    further and are conjunctive with each other. Season summaries count
+    only the episodes that remain.
+
+    The response also lists staged media, staged trash and staged extras:
+    intent that no reconcile has applied yet.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+    - name: episodes
+      in: query
+      description: >-
+        Episodes to return: ALL, NONE, AIRING_SEASON, S<season>,
+        S<season>E<episode>, or S<season>E<first>-<last>. NONE returns the
+        series without episodes.
+      schema:
+        type: string
+        default: ALL
+      example: S1E3-5
+    - name: status
+      in: query
+      description: >-
+        Comma-separated episode statuses to admit. Allowed values: pending,
+        missing, present, staged. An unknown or empty value matches no
+        episode. Do not put spaces around the commas.
+      schema:
+        type: string
+      example: missing,staged
+    - name: source
+      in: query
+      description: >-
+        Comma-separated, case-sensitive sources of the active media to
+        admit. Known values: WebRip, BluRay, Web-DL, TVRip, HDTV, DVDRip,
+        Unknown. A source whose name contains a comma cannot be selected.
+        Episodes without active media never match.
+      schema:
+        type: string
+      example: WebRip,BluRay
+    - name: resolution
+      in: query
+      description: >-
+        Comma-separated resolutions of the active media to admit. Known
+        values: 4K, 1440p, 1080p, 720p, 480p, 360p; any other resolution is
+        written as <width>x<height>. Episodes without active media never
+        match.
+      schema:
+        type: string
+      example: 1080p,720p
+    - name: preview
+      in: query
+      description: >-
+        true builds the response from live provider metadata for a series
+        that is not in the library yet, with every episode reported as
+        missing. It contacts the metadata provider.
+      schema:
+        type: boolean
+        default: false
+  responses:
+    "200":
+      description: The series.
+      headers:
+        ETag:
+          $ref: "../schemas/caching.yaml#/ETag"
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/series.yaml#/Show"
+    "304":
+      $ref: "../schemas/caching.yaml#/NotModified"
+    "400":
+      description: A malformed ref or episodes selector.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "404":
+      description: >-
+        Only without preview: the library does not track this ref, or the
+        series does not have the selected season. A tracked ref is also
+        reported as not found while the library index is still being rebuilt.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "422":
+      description: preview was requested for an unsupported provider (unsupported_provider).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+    "500":
+      description: >-
+        Internal failure. With preview this includes every provider failure,
+        also a series the provider does not know.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"

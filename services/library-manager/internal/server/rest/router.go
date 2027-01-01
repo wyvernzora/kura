@@ -38,6 +38,9 @@ func (s *Server) buildRouter() http.Handler {
 	// library
 	apiMux.HandleFunc("GET /api/library/v1", s.handleLibrary)
 
+	// OpenAPI contract
+	apiMux.HandleFunc("GET /api/library/v1/openapi.json", s.handleOpenAPI)
+
 	// series
 	apiMux.HandleFunc("GET /api/library/v1/series", s.handleList)
 	apiMux.HandleFunc("GET /api/library/v1/series/{ref}", s.handleShow)

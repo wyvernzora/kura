@@ -1,0 +1,26 @@
+get:
+  operationId: get_job
+  tags: [jobs, agent]
+  description: |-
+    Get the state of an asynchronous job.
+
+    Poll this after scan_series, stage_series_media or apply_series_reconcile
+    until state is succeeded or failed. A succeeded job carries its result, a failed job
+    its error. A job that a server restart interrupted is reported as
+    failed. Jobs are kept for a limited time; the library state itself is
+    available through get_series.
+  parameters:
+    - $ref: "../schemas/jobs.yaml#/JobParameter"
+  responses:
+    "200":
+      description: The job, running or finished.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/jobs.yaml#/JobStatus"
+    "400":
+      $ref: "../schemas/jobs.yaml#/BadJobId"
+    "404":
+      $ref: "../schemas/jobs.yaml#/JobNotFound"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

@@ -10,9 +10,12 @@ import type {
   ListRow,
   Resolution,
   ResolveRequest,
+  SeriesTags,
   Show,
+  TagUpdate,
+  TrashEmpty,
+  TrashList,
 } from './types';
-import type { SeriesTags, TagUpdate, TrashEmpty, TrashList } from './types.gen';
 
 const PAGE_SIZE = 100;
 

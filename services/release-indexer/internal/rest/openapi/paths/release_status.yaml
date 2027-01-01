@@ -1,0 +1,49 @@
+put:
+  operationId: set_release_status
+  tags: [releases]
+  description: |-
+    Change the match status of a release by hand.
+
+    A matched release can become dead, or matched again to affirm or correct its
+    ref. A suppressed release can become matched. An exhausted release can become
+    matched, suppressed or unmatched, which offers it to the matcher again with
+    no failed attempts. Every other change is refused.
+
+    matched records the ref with confidence 1. Each change is added to the match
+    history. Asking for what the release already has changes nothing, so a
+    request can be repeated.
+  parameters:
+    - $ref: "../schemas/releases.yaml#/InfohashParameter"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/releases.yaml#/SetStatusRequest"
+  responses:
+    "200":
+      description: The release has the requested status.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/queue.yaml#/SubmitResponse"
+    "400":
+      description: >-
+        An invalid infohash, body or status, a missing ref for matched, or a ref
+        for another status (invalid_request), or a malformed ref (invalid_ref).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      $ref: "../schemas/releases.yaml#/ReleaseNotFound"
+    "409":
+      description: The release cannot change from its status to this one (invalid_transition).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "413":
+      $ref: "../schemas/errors.yaml#/BodyTooLarge"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

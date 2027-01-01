@@ -14,6 +14,7 @@ import (
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/selector"
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/series"
+	"github.com/wyvernzora/kura/services/library-manager/internal/errkind"
 	"github.com/wyvernzora/kura/services/library-manager/internal/jobs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/storage/paths"
 	"github.com/wyvernzora/kura/services/library-manager/internal/storage/seriesfile"
@@ -203,6 +204,43 @@ func TestStage_TrashRefusesActiveRecord(t *testing.T) {
 	_, err = j.Wait(context.Background())
 	if _, ok := errors.AsType[*workflow.TrashTargetTrackedError](err); !ok {
 		t.Fatalf("err = %v, want TrashTargetTrackedError", err)
+	}
+}
+
+// The metadata of a trash entry lies in the same directory as its files.
+func TestStage_TrashRefusesNameOfTrashMetadata(t *testing.T) {
+	video := selector.Path{Scheme: selector.Series, Relative: "Season 1/loser.mkv"}
+	named := selector.Path{Scheme: selector.Series, Relative: "Season 1/" + paths.TrashMetaName}
+	for _, tt := range []struct {
+		name string
+		item workflow.TrashStageItem
+	}{
+		{"file", workflow.TrashStageItem{Path: named}},
+		{"companion", workflow.TrashStageItem{Path: video, Companions: []selector.Path{named}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			deps, ref, _, _ := seedStageDeps(t)
+			seriesRoot := paths.SeriesDir(deps.LibRoot, ref)
+			for _, rel := range []string{"Season 1/good.mkv", video.Relative, named.Relative} {
+				writeMedia(t, seriesRoot, rel, "x")
+			}
+			good := workflow.TrashStageItem{Path: selector.Path{Scheme: selector.Series, Relative: "Season 1/good.mkv"}}
+
+			_, err := workflow.Stage(context.Background(), deps, workflow.StageInput{
+				Ref:   ref,
+				Trash: []workflow.TrashStageItem{good, tt.item},
+			}).Wait(context.Background())
+			if coded, ok := errors.AsType[errkind.Coded](err); !ok || coded.Category() != errkind.CategoryInvalidParams {
+				t.Errorf("err = %v, want %s", err, errkind.CategoryInvalidParams)
+			}
+			model, err := seriesfile.Load(deps.LibRoot, ref)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(model.StagedTrash) != 0 {
+				t.Errorf("staged trash = %+v, want none", model.StagedTrash)
+			}
+		})
 	}
 }
 

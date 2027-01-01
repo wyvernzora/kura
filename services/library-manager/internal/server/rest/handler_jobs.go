@@ -10,6 +10,7 @@ import (
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/errkind"
 	"github.com/wyvernzora/kura/services/library-manager/internal/jobs"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
 const (
@@ -29,37 +30,6 @@ const (
 
 var jobIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_\-]{1,128}$`)
 
-// jobStatus is the GET /api/library/v1/jobs/{job} response shape. Mirrors the
-// MCP tool_job_status projection so REST and MCP describe jobs the
-// same way. Per Product.md "Selectors, not paths," the response
-// surfaces the metadata ref (looked up via index) rather than the
-// internal SeriesRef.
-type jobStatus struct {
-	JobID     string          `json:"jobId"`
-	Kind      string          `json:"kind"`
-	Ref       string          `json:"ref,omitempty"`
-	State     string          `json:"state"`
-	StartedAt string          `json:"startedAt"`
-	EndedAt   string          `json:"endedAt,omitempty"`
-	Progress  *jobProgress    `json:"progress,omitempty"`
-	Result    json.RawMessage `json:"result,omitempty"`
-	Error     *jobError       `json:"error,omitempty"`
-}
-
-type jobProgress struct {
-	Phase   string `json:"phase"`
-	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
-	Current int    `json:"current"`
-	Total   int    `json:"total"`
-}
-
-type jobError struct {
-	Kind    string         `json:"kind"`
-	Message string         `json:"message"`
-	Data    map[string]any `json:"data,omitempty"`
-}
-
 // handleJobStatus serves GET /api/library/v1/jobs/{job}.
 func (s *Server) handleJobStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("job")
@@ -78,12 +48,12 @@ func (s *Server) handleJobStatus(w http.ResponseWriter, r *http.Request) {
 // projectJobStatus converts a registry view into the wire shape.
 // Translates the job's stored SeriesRef to the metadata ref the
 // agent / WebUI sees via Index.GetRow (O(1)).
-func (s *Server) projectJobStatus(view jobs.UntypedJob) jobStatus {
+func (s *Server) projectJobStatus(view jobs.UntypedJob) api.JobStatus {
 	var metaRef string
 	if row, ok := s.deps.Workflow.Index.GetRow(view.Series()); ok {
 		metaRef = row.Metadata.String()
 	}
-	out := jobStatus{
+	out := api.JobStatus{
 		JobID:     view.ID(),
 		Kind:      view.Kind(),
 		Ref:       metaRef,
@@ -94,7 +64,7 @@ func (s *Server) projectJobStatus(view jobs.UntypedJob) jobStatus {
 		out.EndedAt = endedAt.UTC().Format(rfc3339Millis)
 	}
 	if ev := view.Progress(); ev != nil {
-		out.Progress = &jobProgress{
+		out.Progress = &api.JobProgress{
 			Phase:   ev.Stage,
 			Status:  string(ev.Status),
 			Message: ev.Message,
@@ -111,14 +81,14 @@ func (s *Server) projectJobStatus(view jobs.UntypedJob) jobStatus {
 	return out
 }
 
-func projectJobError(err error) *jobError {
+func projectJobError(err error) *api.JobError {
 	if jobs.IsShutdownError(err) {
-		return &jobError{Kind: errkind.KindInternal, Message: err.Error()}
+		return &api.JobError{Kind: errkind.KindInternal, Message: err.Error()}
 	}
 	if coded, ok := errors.AsType[errkind.Coded](err); ok {
-		return &jobError{Kind: coded.Kind(), Message: err.Error(), Data: coded.Data()}
+		return &api.JobError{Kind: coded.Kind(), Message: err.Error(), Data: coded.Data()}
 	}
-	return &jobError{Kind: errkind.KindInternal, Message: err.Error()}
+	return &api.JobError{Kind: errkind.KindInternal, Message: err.Error()}
 }
 
 // handleJobStream serves GET /api/library/v1/jobs/{job}/stream.
@@ -157,7 +127,7 @@ func (s *Server) handleJobStream(w http.ResponseWriter, r *http.Request) {
 	deadline := time.Now().Add(jobStreamMaxDuration)
 	ctx := r.Context()
 
-	var lastProgress *jobProgress
+	var lastProgress *api.JobProgress
 	var lastState string
 
 	for {
@@ -196,7 +166,7 @@ func (s *Server) handleJobStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func sameProgress(a, b *jobProgress) bool {
+func sameProgress(a, b *api.JobProgress) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

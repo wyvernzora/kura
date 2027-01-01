@@ -1,0 +1,38 @@
+# scan_skips_staged_trash: a file staged as trash is about to leave the series,
+# so a scan before the apply must not record it as the file of its episode.
+# Validates: scan leaves the slot alone, the apply moves the file, and the
+# episode does not show as present afterwards.
+
+kura_add stub:1001
+
+kura_write_series_file $KURA_LAST_REF Season 1/show.s01e01.mp4
+kura_stage_trash $KURA_LAST_REF 'Season 1/show.s01e01.mp4'
+stdout '"trash":\['
+
+kura_scan $KURA_LAST_REF
+! stdout '"status":"added"'
+
+kura_plan $KURA_LAST_REF
+kura_apply $KURA_LAST_REF $KURA_PLAN_TOKEN
+stdout '"appliedSteps":1'
+
+kura_trash_list $KURA_LAST_REF
+stdout '"totalEntries":1'
+
+kura_show_ep $KURA_LAST_REF S01E0001
+! stdout '"status":"present"'
+
+# Staging one of two files for an episode as trash does not pick the other one:
+# scan still reports both, and adopts neither.
+kura_write_series_file $KURA_LAST_REF Season 1/old.s01e02.mp4
+kura_write_series_file $KURA_LAST_REF Season 1/new.s01e02.mp4
+kura_stage_trash $KURA_LAST_REF 'Season 1/old.s01e02.mp4'
+kura_scan $KURA_LAST_REF
+stdout '"code":"duplicate_slot"'
+! stdout '"status":"added"'
+
+# After the apply the other file is the only one, and scan records it.
+kura_plan $KURA_LAST_REF
+kura_apply $KURA_LAST_REF $KURA_PLAN_TOKEN
+kura_scan $KURA_LAST_REF
+stdout '"path":"series:Season 1/new.s01e02.mp4".*"status":"added"'

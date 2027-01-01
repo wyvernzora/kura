@@ -72,7 +72,6 @@ function SeriesDetailBody({ data, orderedSeasons, preview }: SeriesDetailBodyPro
     >
       <SeriesPosterCard show={data} preview={preview} />
       <div className="min-w-0">
-        {data.truncated && <TruncatedNotice />}
         {orderedSeasons.length === 0 ? (
           <Card className="p-6 text-sm text-muted">
             No seasons indexed. Run <code>kura scan {data.ref}</code> from the CLI to populate.
@@ -100,19 +99,6 @@ function ErrorState({ error }: { error: unknown }) {
         <h2 className="text-sm font-semibold tracking-tight">Couldn’t load this series</h2>
         <p className="mt-1 text-sm text-muted">{message}</p>
       </Card>
-    </div>
-  );
-}
-
-function TruncatedNotice() {
-  return (
-    <div
-      className={cn(
-        'mb-[18px] rounded-[12px] border border-line-soft bg-surface px-4 py-3',
-        'text-sm text-ink-2',
-      )}
-    >
-      Episode list truncated by the server. Refresh after a full scan to see the rest.
     </div>
   );
 }

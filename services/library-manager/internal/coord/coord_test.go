@@ -268,12 +268,9 @@ func TestIsStaleHolder_LiveProcessNotStale(t *testing.T) {
 	if runtime.GOOS == "windows" || runtime.GOOS == "plan9" {
 		t.Skip("staleness detection is Unix-only")
 	}
-	h := Holder{
-		PID:  os.Getpid(),
-		Host: currentHost(),
-	}
+	h := Holder{PID: os.Getppid(), Host: currentHost()}
 	if IsStaleHolder(h) {
-		t.Fatal("our own live process reported as stale")
+		t.Fatal("live parent process reported as stale")
 	}
 }
 
@@ -281,33 +278,22 @@ func TestIsStaleHolder_DeadProcessIsStale(t *testing.T) {
 	if runtime.GOOS == "windows" || runtime.GOOS == "plan9" {
 		t.Skip("staleness detection is Unix-only")
 	}
-	// Spawn a subprocess and wait for it to exit. On most systems the
-	// PID won't be reused immediately and signal(0) returns ESRCH.
-	// Some kernels keep the entry in the process table briefly after
-	// exit; retry a few times before giving up.
-	deadPID := findDeadPID(t)
-	h := Holder{PID: deadPID, Host: currentHost()}
+	// Run waits for the child, so its PID is gone from the process table.
+	cmd := exec.Command("/bin/sh", "-c", "exit 0")
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("seed subprocess: %v", err)
+	}
+	h := Holder{PID: cmd.Process.Pid, Host: currentHost()}
 	if !IsStaleHolder(h) {
-		t.Fatalf("dead pid %d not reported as stale", deadPID)
+		t.Fatalf("dead pid %d not reported as stale", h.PID)
 	}
 }
 
-func findDeadPID(t *testing.T) int {
-	t.Helper()
-	for range 5 {
-		cmd := exec.Command("/bin/sh", "-c", "exit 0")
-		if err := cmd.Run(); err != nil {
-			t.Fatalf("seed subprocess: %v", err)
-		}
-		// Brief pause to let the kernel finalize PID cleanup on
-		// systems that defer it.
-		time.Sleep(20 * time.Millisecond)
-		if processIsDefinitelyDead(cmd.Process.Pid) {
-			return cmd.Process.Pid
-		}
+// In a container the old and the new server usually both have PID 1.
+func TestIsStaleHolder_OwnPIDIsStale(t *testing.T) {
+	if !IsStaleHolder(Holder{PID: os.Getpid(), Host: currentHost()}) {
+		t.Fatal("claim of a previous server with our PID not reported as stale")
 	}
-	t.Skip("could not find a definitely-dead PID after 5 attempts; flaky on this kernel")
-	return 0
 }
 
 func TestIsStaleHolder_InvalidPIDIsStale(t *testing.T) {

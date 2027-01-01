@@ -40,13 +40,13 @@ type ScanInput struct {
 // via hash CAS. Conflicts (peer mutated mid-walk) trigger one silent
 // retry; second conflict surfaces.
 //
-// Returns a tracked *jobs.Job; callers either Wait for the typed
-// result (CLI) or hand the job's ID off to a polling client (long
-// MCP tool, future REST). Provider construction and the runner walk
-// happen inside the Submit closure so the goroutine, not the caller,
-// pays for I/O.
+// Returns a tracked *jobs.Job unless other work on the series is
+// running (see jobs.Submit); callers either Wait for the typed result
+// or hand the job's ID off to a polling client. Provider construction
+// and the runner walk happen inside the Submit closure so the
+// goroutine, not the caller, pays for I/O.
 func Scan(ctx context.Context, deps Deps, in ScanInput) *jobs.Job[api.ScanResult] {
-	return jobs.Submit(deps.Jobs, ctx, jobs.KindScan, in.Ref, func(jobCtx context.Context) (api.ScanResult, error) {
+	return jobs.Submit(deps.Jobs, ctx, jobs.KindScan, in.Ref, in, func(jobCtx context.Context) (api.ScanResult, error) {
 		return runScan(jobCtx, deps, in)
 	})
 }

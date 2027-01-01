@@ -19,7 +19,7 @@ const (
 //
 // Query:
 //
-//	status (repeatable) — filter by ListStatus.
+//	status (csv, repeatable) — filter by ListStatus.
 //	airing             — when "1"/"true"/"yes"/"on", admit only airing
 //	                     rows; when "0"/"false"/"no"/"off", admit only
 //	                     non-airing rows; absent means no filter.
@@ -31,7 +31,7 @@ const (
 // Response: api.ListResult, with content-derived ETag.
 func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	statuses, err := parseListStatuses(q["status"])
+	statuses, err := parseListStatuses(splitCSV(q["status"]))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -82,6 +82,16 @@ func parseTagQuery(values []string) []string {
 		tags = append(tags, strings.Fields(value)...)
 	}
 	return tags
+}
+
+// splitCSV splits every repeated query value on commas. Segments are kept
+// verbatim, so surrounding spaces and empty segments reach the filter.
+func splitCSV(values []string) []string {
+	var out []string
+	for _, value := range values {
+		out = append(out, strings.Split(value, ",")...)
+	}
+	return out
 }
 
 // parseOptionalBool returns nil for empty input, *true / *false for

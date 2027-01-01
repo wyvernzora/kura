@@ -2,7 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useMemo } from 'react';
 
-import type { JobError, ScanSkip } from '@/api/types.gen';
+import type { JobError, ScanSkip } from '@/api/types';
 import { cn } from '@/lib/cn';
 
 interface ScanDetailsModalProps {

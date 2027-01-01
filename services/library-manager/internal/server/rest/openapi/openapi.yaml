@@ -1,0 +1,66 @@
+# Hand-written contract. One file per URL path in paths/, components by topic in
+# schemas/. The service serves only the operations tagged `agent`, as
+# openapi.json. The tag limits what an agent discovers. It is not access control.
+openapi: 3.0.3
+info:
+  title: Kura library manager
+  version: v1
+  description: |-
+    REST API of the Kura library manager, an anime library.
+
+    This document lists only the operations meant for agents. The service has
+    more routes. Deleting media for good, restoring trash, recovering a stuck
+    reconcile, rebuilding the index and scanning the whole library are operator
+    work, and no route untracks a series. If the user asks for one of these, say
+    so.
+
+    A tracked series is addressed by its metadata ref, a provider:id string
+    such as tvdb:370070. Get it from resolve_series or list_series. Do not guess
+    it. Episodes are written as S01E0001: a season of at least two digits and an
+    episode of at least four.
+
+    File paths are scheme-tagged selectors unless a field says otherwise:
+    inbox:<rel> is a file under the download inbox, series:<rel> a file inside
+    the series directory, library:<rel> a path under the library root. Pass a
+    selector on as you received it.
+paths:
+  /api/library/v1:
+    $ref: paths/library.yaml
+  /api/library/v1/inbox:
+    $ref: paths/inbox.yaml
+  /api/library/v1/series:
+    $ref: paths/series.yaml
+  /api/library/v1/series/import:
+    $ref: paths/series_import.yaml
+  /api/library/v1/series/resolve:
+    $ref: paths/series_resolve.yaml
+  /api/library/v1/series/{ref}:
+    $ref: paths/series_ref.yaml
+  /api/library/v1/series/{ref}/tags:
+    $ref: paths/series_ref_tags.yaml
+  /api/library/v1/series/{ref}/stage:
+    $ref: paths/series_ref_stage.yaml
+  /api/library/v1/series/{ref}/reset:
+    $ref: paths/series_ref_reset.yaml
+  /api/library/v1/series/{ref}/trash:
+    $ref: paths/series_ref_trash.yaml
+  /api/library/v1/series/{ref}/trash/{ulid}/restore:
+    $ref: paths/series_ref_trash_ulid_restore.yaml
+  /api/library/v1/series/{ref}/scan:
+    $ref: paths/series_ref_scan.yaml
+  /api/library/v1/series/{ref}/reconcile/plan:
+    $ref: paths/series_ref_reconcile_plan.yaml
+  /api/library/v1/series/{ref}/reconcile/apply:
+    $ref: paths/series_ref_reconcile_apply.yaml
+  /api/library/v1/series/{ref}/reconcile/recover:
+    $ref: paths/series_ref_reconcile_recover.yaml
+  /api/library/v1/trash:
+    $ref: paths/trash.yaml
+  /api/library/v1/reindex:
+    $ref: paths/reindex.yaml
+  /api/library/v1/scan:
+    $ref: paths/scan.yaml
+  /api/library/v1/jobs/{job}:
+    $ref: paths/jobs_job.yaml
+  /api/library/v1/jobs/{job}/stream:
+    $ref: paths/jobs_job_stream.yaml

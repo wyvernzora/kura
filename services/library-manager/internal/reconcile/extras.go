@@ -28,8 +28,8 @@ import (
 //
 // Plan-time walk captures the file list at the moment of planning;
 // apply moves only what was captured. Files added to the source after
-// plan are silently ignored. Apply re-stat per step naturally surfaces
-// "file vanished" as a per-step error.
+// plan are silently ignored. Apply refuses the whole plan when a captured
+// file has vanished (see checkSources).
 func planExtras(token string, model *series.Series, inboxRoot string) ([]Step, error) {
 	if len(model.StagedExtras) == 0 {
 		return nil, nil

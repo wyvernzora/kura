@@ -22,7 +22,7 @@ var nowFunc = time.Now
 //     claim does not appear as "alive on a different host" to
 //     IsStaleHolder. Without it, ephemeral container hostnames (Docker
 //     default = container ID) make every restart-mid-apply require a
-//     manual `kura reconcile recover`.
+//     manual `kura reconcile recover --force`.
 //  3. os.Hostname().
 //  4. "unknown" if hostname lookup fails.
 func currentHost() string {

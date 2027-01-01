@@ -20,10 +20,30 @@ GOLANGCI_LINT ?= $(shell if command -v golangci-lint >/dev/null 2>&1; then \
 		fi; \
 	fi)
 
-.PHONY: build check devserver e2e fmt lint test vet smoke hooks
+.PHONY: build check check-gen devserver e2e fmt gen-openapi gen-types lint test vet smoke hooks
 
-build:
+build: gen-openapi
 	go build -trimpath -ldflags='$(GO_LDFLAGS)' -o bin/kura-release-indexer ./cmd/kura-release-indexer
+
+# gen-openapi generates the OpenAPI document the service embeds from the YAML
+# contract. It is not committed. The generator runs on this host, so a target
+# platform set for the build must not reach it.
+gen-openapi:
+	GOOS= GOARCH= go generate ./internal/rest/openapi
+
+# gen-types regenerates the Go wire types in pkg/api/wire.gen.go from the full
+# YAML contract. Names and Go types are set in tools/oapi-codegen. The generator
+# has its own go.mod there, so that it does not raise versions the service links.
+gen-types:
+	@contract=$$(cd internal/rest/openapi && GOOS= GOARCH= go run ./generate -full) && \
+	  printf '%s' "$$contract" | \
+	  GOOS= GOARCH= GOWORK=off go tool -modfile=tools/oapi-codegen/go.mod oapi-codegen \
+	  -config tools/oapi-codegen/config.yaml /dev/stdin
+
+# check-gen regenerates and fails if the file drifted or is not in Git. CI runs it.
+check-gen: gen-types
+	@git diff --exit-code -- pkg/api/wire.gen.go && ! git ls-files --others -- pkg/api/wire.gen.go | grep . \
+	  || (echo "pkg/api/wire.gen.go is stale; run 'make gen-types' and commit the result" && exit 1)
 
 fmt:
 	gofmt -w $(GOFMT_DIRS)
@@ -45,7 +65,7 @@ test:
 e2e:
 	go test -tags=e2e -run TestEndToEndWorkflow -count=1 ./e2e
 
-check: fmt vet lint test build
+check: fmt vet lint test build check-gen
 
 devserver:
 	docker compose -f tools/devserver/compose.yaml up --build

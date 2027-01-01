@@ -71,6 +71,9 @@ jobs:
           go test -race -count=1 -tags=conformance ./...
           golangci-lint run ./...
 
+      - name: assert generated types are current
+        run: make check-gen
+
       - name: go build (release binary)
         env:
           GOWORK: "off"

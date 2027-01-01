@@ -82,14 +82,15 @@ type ExtraStageItem struct {
 }
 
 // Stage queues per-batch staging changes to series.json. Returns a
-// tracked *jobs.Job; CLI callers Wait for the typed result, MCP callers
-// hand the ID off to a polling client.
+// tracked *jobs.Job unless other work on the series is running (see
+// jobs.Submit); callers either Wait for the typed result or hand the
+// job's ID off to a polling client.
 //
 // Wrapped in coord.WithSeries with caller-side coord.RetryOnConflict:
 // a peer CAS conflict retries up to the configured attempt budget
 // before surfacing.
 func Stage(ctx context.Context, deps Deps, in StageInput) *jobs.Job[api.StageResult] {
-	return jobs.Submit(deps.Jobs, ctx, jobs.KindStage, in.Ref, func(jobCtx context.Context) (api.StageResult, error) {
+	return jobs.Submit(deps.Jobs, ctx, jobs.KindStage, in.Ref, in, func(jobCtx context.Context) (api.StageResult, error) {
 		var out api.StageResult
 		err := deps.Coordinator.WithSeries(jobCtx, in.Ref, func() error {
 			return coord.RetryOnConflict(conflictAttempts(deps), func() error {
@@ -681,11 +682,15 @@ func buildTrashLookupSets(model *domainseries.Series) trashLookupSets {
 	return sets
 }
 
-// checkTrashPath enforces the three trash invariants (not active / not
-// staged / not already in stagedTrash) for a single resolved path.
+// checkTrashPath enforces the trash invariants for a single resolved path:
+// not active, not staged, not already in stagedTrash, and not called like the
+// metadata that lies beside it in the trash entry.
 // relPath is used for error messages so the operator sees the wire
 // form they typed.
 func checkTrashPath(absPath, relPath string, sets trashLookupSets) error {
+	if filepath.Base(absPath) == paths.TrashMetaName {
+		return &selector.InvalidPathError{Path: relPath, Reason: "a trash entry keeps its own metadata under this name"}
+	}
 	if ep, isActive := sets.activePaths[absPath]; isActive {
 		return &TrashTargetTrackedError{Path: relPath, Episode: ep, RecordKind: "active"}
 	}

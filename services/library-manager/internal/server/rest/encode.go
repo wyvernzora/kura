@@ -1,10 +1,12 @@
 package rest
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 )
@@ -53,10 +55,32 @@ func writeJSONWithETag(w http.ResponseWriter, r *http.Request, status int, body 
 // rejection. Returns a validationError on malformed JSON or unknown
 // fields so handlers don't need to translate decode errors.
 func decodeJSON(r io.Reader, dst any) error {
-	dec := json.NewDecoder(r)
+	return decodeStrict(json.NewDecoder(r), dst)
+}
+
+func decodeStrict(dec *json.Decoder, dst any) error {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return &validationError{msg: "invalid request body: " + err.Error()}
+	}
+	return nil
+}
+
+// decodeOptionalJSON is decodeJSON for a body that may be empty, which
+// leaves dst as it is. It looks at the body itself: a chunked request has
+// one without a Content-Length. Anything but white space after the value is
+// an error, so that a cut-off request does not count as a complete one.
+func decodeOptionalJSON(r io.Reader, dst any) error {
+	body := bufio.NewReader(r)
+	if _, err := body.Peek(1); errors.Is(err, io.EOF) {
+		return nil
+	}
+	dec := json.NewDecoder(body)
+	if err := decodeStrict(dec, dst); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return &validationError{msg: "invalid request body: it does not end after the options"}
 	}
 	return nil
 }

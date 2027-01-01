@@ -131,8 +131,16 @@ export const Errored: Story = {
   ),
 };
 
+/** The server refused the scan because another job is running. Never stored. */
+export const Busy: Story = {
+  render: () => <Harness storyKey="busy" />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Scan now' }));
+  },
+};
+
 /**
- * All four states stacked so the visual hierarchy is reviewable at a
+ * All four stored states stacked so the visual hierarchy is reviewable at a
  * glance — the hairline color jumps from ink (running) to amber
  * (warning) to red (error), and the caption row swaps between
  * counter / message / link.

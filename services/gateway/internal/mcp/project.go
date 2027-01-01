@@ -90,8 +90,7 @@ func projectSeries(full map[string]any) (map[string]any, error) {
 	}
 	if size > responseBudget {
 		// Truncating a structured document would produce invalid JSON,
-		// so the agent is told to narrow instead. `episodes` accepts the
-		// truncatedRanges a successful response already carries.
+		// so the agent is told to narrow instead.
 		return nil, &client.Error{
 			Kind:    "response_too_large",
 			Message: "series detail exceeds the response budget; narrow it with the episodes selector",

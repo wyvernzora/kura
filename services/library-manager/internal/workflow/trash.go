@@ -226,6 +226,12 @@ func trashRestoreLocked(deps Deps, in TrashRestoreInput) (api.TrashRestore, erro
 		to:   filepath.Join(seriesRoot, filepath.FromSlash(meta.Record.Path)),
 	})
 	for _, companion := range meta.Record.Companions {
+		if !filepath.IsLocal(companion.Path) {
+			return api.TrashRestore{}, &TrashRestoreBlockedError{
+				ID: in.ID.String(), Path: trashCompanionSelector(seriesRoot, in.ID, companion.Path),
+				Reason: "its original place in the series is not known",
+			}
+		}
 		moves = append(moves, plannedMove{
 			from: filepath.Join(paths.TrashEntry(deps.LibRoot, in.Ref, in.ID.String()), filepath.Base(companion.Path)),
 			to:   filepath.Join(seriesRoot, filepath.FromSlash(companion.Path)),
@@ -233,7 +239,13 @@ func trashRestoreLocked(deps Deps, in TrashRestoreInput) (api.TrashRestore, erro
 	}
 	var conflicts []string
 	for _, move := range moves {
-		if _, err := os.Stat(move.to); err == nil {
+		if filepath.Base(move.from) == paths.TrashMetaName {
+			return api.TrashRestore{}, &TrashRestoreBlockedError{
+				ID: in.ID.String(), Path: seriesSelector(seriesRoot, move.to),
+				Reason: "what has its name in the trash is the metadata of the entry",
+			}
+		}
+		if _, err := os.Lstat(move.to); err == nil {
 			conflicts = append(conflicts, move.to)
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return api.TrashRestore{}, err
@@ -241,6 +253,11 @@ func trashRestoreLocked(deps Deps, in TrashRestoreInput) (api.TrashRestore, erro
 	}
 	if len(conflicts) > 0 {
 		return api.TrashRestore{}, &TrashRestoreTargetExistsError{Ref: in.Ref, ID: in.ID.String(), Targets: conflicts}
+	}
+	for _, move := range moves {
+		if _, err := os.Lstat(move.from); err != nil {
+			return api.TrashRestore{}, fmt.Errorf("workflow: trash restore: nothing was changed: %w", err)
+		}
 	}
 	restored := make([]string, 0, len(moves))
 	for _, move := range moves {
@@ -319,6 +336,15 @@ func trashAgePasses(trashedAt, now time.Time, olderThan time.Duration) bool {
 	return now.Sub(trashedAt) >= olderThan
 }
 
+// trashCompanionSelector returns the recorded place of a trashed companion,
+// or its place in trash when the recorded one is not relative to the series.
+func trashCompanionSelector(seriesRoot string, id ulid.ULID, path string) string {
+	if !filepath.IsLocal(path) {
+		path = paths.TrashRel(id.String(), filepath.Base(path))
+	}
+	return seriesSelector(seriesRoot, path)
+}
+
 func trashEntryView(seriesRoot string, meta trashfile.Meta) api.TrashEntry {
 	view := api.TrashEntry{
 		ID:         meta.ID.String(),
@@ -333,7 +359,7 @@ func trashEntryView(seriesRoot string, meta trashfile.Meta) api.TrashEntry {
 		view.Companions = make([]api.TrashCompanion, 0, len(meta.Record.Companions))
 		for _, c := range meta.Record.Companions {
 			view.Companions = append(view.Companions, api.TrashCompanion{
-				Path:      seriesSelector(seriesRoot, c.Path),
+				Path:      trashCompanionSelector(seriesRoot, meta.ID, c.Path),
 				SizeBytes: c.Size,
 			})
 		}

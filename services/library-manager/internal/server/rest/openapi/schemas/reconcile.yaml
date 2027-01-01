@@ -1,0 +1,271 @@
+ReconcilePlan:
+  type: object
+  required: [plan]
+  properties:
+    token:
+      type: string
+      pattern: "^[0-9a-f]{12}$"
+      description: >-
+        Identifies this plan for apply_series_reconcile. Absent when there
+        is nothing to do. Planning an unchanged series again returns the
+        same token.
+    createdAt:
+      type: string
+      format: date-time
+      description: Present together with token.
+    plan:
+      $ref: "#/ReconcilePlanDetail"
+
+ReconcilePlanDetail:
+  type: object
+  required: [series, changes]
+  properties:
+    series:
+      type: string
+      description: Name of the series directory. Not usable as a ref.
+    changes:
+      type: array
+      nullable: true
+      description: Media that moves into place. null when there is none.
+      items:
+        $ref: "#/ReconcileChange"
+    trashItems:
+      type: array
+      description: Files that move to trash because they were staged for it.
+      items:
+        $ref: "#/ReconcileTrashChange"
+    extras:
+      type: array
+      items:
+        $ref: "#/ReconcileExtraChange"
+
+ReconcileChange:
+  type: object
+  required: [kind, episode, from, to]
+  properties:
+    kind:
+      type: string
+      enum: [add, move, replace]
+    episode:
+      $ref: "series.yaml#/EpisodeRef"
+    from:
+      type: string
+      description: series:<rel> or inbox:<rel> selector.
+    to:
+      type: string
+      description: Path relative to the series directory, without a scheme.
+    source:
+      type: string
+      description: Lower-case source, for example webrip.
+    resolution:
+      type: string
+      description: Width and height in pixels, for example 1920x1080.
+    codec:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time
+    companions:
+      type: array
+      items:
+        $ref: "#/ReconcileMove"
+    replaced:
+      $ref: "#/ReconcileReplaced"
+    stepIds:
+      type: array
+      items:
+        type: string
+
+ReconcileReplaced:
+  type: object
+  description: The active file this change moves to trash.
+  required: [from, to]
+  properties:
+    from:
+      type: string
+      description: series:<rel> selector.
+    to:
+      type: string
+      description: Path relative to the series directory, without a scheme.
+    source:
+      type: string
+      description: Lower-case source, for example webrip.
+    resolution:
+      type: string
+    codec:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time
+    companions:
+      type: array
+      items:
+        $ref: "#/ReconcileMove"
+    stepIds:
+      type: array
+      items:
+        type: string
+
+ReconcileMove:
+  type: object
+  required: [from, to]
+  properties:
+    from:
+      type: string
+      description: series:<rel> or inbox:<rel> selector.
+    to:
+      type: string
+      description: Path relative to the series directory, without a scheme.
+
+ReconcileTrashChange:
+  type: object
+  required: [id, from, to]
+  properties:
+    id:
+      type: string
+    from:
+      type: string
+      description: series:<rel> selector.
+    to:
+      type: string
+      description: Path relative to the series directory, without a scheme.
+    source:
+      type: string
+      description: Lower-case source, for example webrip.
+    resolution:
+      type: string
+    codec:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time
+    companions:
+      type: array
+      items:
+        $ref: "#/ReconcileMove"
+    stepIds:
+      type: array
+      items:
+        type: string
+
+ReconcileExtraChange:
+  type: object
+  required: [id, season, from, to]
+  properties:
+    id:
+      type: string
+    season:
+      type: integer
+    from:
+      type: string
+      description: >-
+        inbox:<rel> selector. For a staged directory it is the absolute path
+        on the server of the first file in it, and to is the destination of
+        that file. Both are empty for a staged directory without files.
+    to:
+      type: string
+      description: Path relative to the series directory, without a scheme.
+    prefix:
+      type: string
+      description: Folder below the season's Extra folder.
+    isDir:
+      type: boolean
+      description: Omitted when false.
+    stepIds:
+      type: array
+      items:
+        type: string
+
+ApplyRequest:
+  type: object
+  additionalProperties: false
+  required: [token]
+  properties:
+    token:
+      type: string
+      pattern: "^[0-9a-f]{12}$"
+      description: Token returned by plan_series_reconcile.
+
+ApplyResult:
+  type: object
+  description: >-
+    Result of a reconcile_apply job. Unlike every other object, its field
+    names are capitalized.
+  required: [Series, AppliedSteps, TotalSteps, AppliedStepIDs, FailedStep]
+  properties:
+    Series:
+      type: string
+      description: Name of the series directory. Not usable as a ref.
+    AppliedSteps:
+      type: integer
+    TotalSteps:
+      type: integer
+    AppliedStepIDs:
+      type: array
+      nullable: true
+      items:
+        type: string
+    FailedStep:
+      type: object
+      nullable: true
+      description: null in the result of a succeeded job.
+      required: [ID, Kind, OwnerKind, From, To, Path, ErrMessage]
+      properties:
+        ID:
+          type: string
+        Kind:
+          type: string
+        OwnerKind:
+          type: string
+        From:
+          type: string
+        To:
+          type: string
+        Path:
+          type: string
+        ErrMessage:
+          type: string
+
+RecoverRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    force:
+      type: boolean
+      default: false
+      description: Clear the claim even if its holder may still be at work.
+
+RecoverReconcile:
+  type: object
+  required: [directory, cleared]
+  properties:
+    directory:
+      type: string
+    cleared:
+      type: boolean
+      description: False when the series had no claim.
+    priorHolder:
+      type: object
+      description: The process that held the claim.
+      required: [op, pid, host, started]
+      properties:
+        op:
+          type: string
+        token:
+          type: string
+        pid:
+          type: integer
+        host:
+          type: string
+        started:
+          type: string
+          format: date-time

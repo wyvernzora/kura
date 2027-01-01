@@ -57,67 +57,15 @@ or matcher attributes exist in this pass.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/releases/v1` | List releases, newest first; matched-only by default, optionally narrowed by ref, match status, or confidence ceiling. |
-| `POST` | `/api/releases/v1/ingest` | Accept a batch of crawler posts. |
-| `POST` | `/api/releases/v1/sources/{source}/crawl` | Consume one count-and-cursor source chunk and ingest it directly (operator backfill). |
-| `GET` | `/api/releases/v1/{infohash}/magnet` | Get the stored magnet URI for one release, only while it is `matched`. |
-| `PUT` | `/api/releases/v1/{infohash}/status` | Operator status change, fenced by the transition table below. |
-| `GET` | `/api/releases/v1/{infohash}` | Get one release detail, raw source evidence, and match history. |
-| `POST` | `/api/releases/v1/queue/claim` | Lease claimable unmatched releases. |
-| `GET` | `/api/releases/v1/queue/stats` | Return queue/status counts, including exhausted and dead. |
-| `POST` | `/api/releases/v1/queue/submit` | Submit `matched`, `unmatched`, or `suppressed` for a claim. |
 | `GET` | `/healthz` | DB ping; returns `{ok, version}`. |
 | `GET` | `/metrics` | Prometheus metrics. Served on `server.metrics_addr`, not the API listener. |
 
-Crawler posts and ingest posts use the same shape:
+The request and response shapes, parameters and errors are in the
+[OpenAPI contract](#openapi-contract). The rest of this section and [Queue
+Semantics](#queue-semantics) say why they are as they are.
 
-```json
-{
-  "source": "dmhy",
-  "sourceId": "721238",
-  "title": "raw release title",
-  "magnet": "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
-  "url": "https://share.dmhy.org/topics/view/721238_example.html",
-  "publishedAt": "2026-06-24T12:00:00Z",
-  "sizeBytes": 3600000000
-}
-```
-
-`/api/releases/v1/queue/claim` returns `claimToken`, `attemptCount`, `leaseExpiresAt`, linked
-`rawItems`, and `precedents`:
-
-```json
-{
-  "infohash": "0123456789abcdef0123456789abcdef01234567",
-  "claimToken": 12,
-  "attemptCount": 0,
-  "leaseExpiresAt": "2026-06-24T12:05:00Z",
-  "rawItems": [
-    {
-      "id": 42,
-      "source": "dmhy",
-      "sourceId": "721238",
-      "title": "raw release title",
-      "url": "https://share.dmhy.org/topics/view/721238_example.html",
-      "publishedAt": "2026-06-24T12:00:00Z"
-    }
-  ],
-  "precedents": [
-    {
-      "infohash": "89abcdef0123456789abcdef0123456789abcdef",
-      "title": "[Group] Example - 00 (WebRip 1080p)",
-      "matchStatus": "matched",
-      "ref": "tvdb:123",
-      "reason": null,
-      "similarity": 0.87,
-      "publishedAt": "2026-06-17T12:00:00Z"
-    }
-  ]
-}
-```
-
-`precedents` is the three `matched` or `suppressed` releases nearest the claimed title
-by pg_trgm trigram similarity, each with its score and, for a suppression, the reason
+In a claim, `precedents` is the three `matched` or `suppressed` releases nearest the
+claimed title by pg_trgm trigram similarity, each with its score and, for a suppression, the reason
 recorded with it. The indexer applies no cutoff: which score is close enough to carry a
 prior decision forward is matcher policy, and a threshold here would put a matching
 heuristic in the store. Trigram similarity carries decisions forward within a naming
@@ -126,39 +74,37 @@ suppressed — and does not bridge translations, so a romaji and an English titl
 same series do not precede each other. The array is never null: a catalog with nothing
 decided yields `[]`.
 
-`/api/releases/v1/queue/submit` accepts:
+Listing releases without filters returns matched releases only: the pipeline
+consumers read it that way and that default does not move. `status` and
+`maxConfidence` widen it for the operator surface. The confidence ceiling is the
+caller's policy; the indexer holds no threshold of its own. `since` is the delta
+path, which is matched-only by definition, so it combines with neither. The cursor
+binds the filters, so that replaying it under others fails instead of returning a
+page of some other result set.
 
-```json
-{
-  "infohash": "0123456789abcdef0123456789abcdef01234567",
-  "claimToken": 12,
-  "status": "matched",
-  "ref": "tvdb:123",
-  "confidence": 0.94,
-  "reason": "title and episode numbering match"
-}
-```
+### OpenAPI contract
 
-`ref` is required only for `matched`. `confidence` is meaningful for successful
-`matched` and `suppressed` submissions. `reason` is plain debugging text.
+`internal/rest/openapi/` holds the hand-written OpenAPI 3.0.3 contract. It is the
+authority for every route under `/api/releases/v1` except its own. `openapi.yaml`
+lists the URL paths, `paths/` has one file per path, and `schemas/` has the
+components by topic. Tests check handler responses against these sources.
 
-`GET /api/releases/v1` returns matched releases when it is given no filters —
-the pipeline consumers read it that way and that default does not move. Two
-optional parameters widen it for the operator surface:
+The served `openapi.json` holds only the operations with the tag `agent`:
+`list_releases`, `get_release`, and `get_magnet`. The full contract is not served.
+The tag limits what an agent discovers. It is not access control: every route
+stays reachable for any client that can reach the port.
 
-- `status`: a comma-separated list of match statuses (`status=exhausted,suppressed`).
-  Any value outside the closed vocabulary is `400 invalid_request`.
-- `maxConfidence`: a float in `(0,1]` adding a strict `confidence < x`, which
-  excludes unscored matches — no score is not a low score. The ceiling is the
-  caller's policy; the indexer holds no threshold of its own.
+`make build` and the image build generate the served document in `generated/`, and
+the binary embeds it. It is not committed; `make gen-openapi` builds it alone. A
+binary built without it logs a warning at startup and answers the route with
+`503 server_not_ready`. Everything else works.
 
-Both compose with `ref` and `limit` and keep the newest-first cursor paging.
-Neither may be combined with `since`: that is the delta path, which is
-matched-only by definition, so the combination is `400 invalid_request`. The
-opaque cursor binds the status set and the confidence ceiling exactly as it
-binds ref and path, so a cursor replayed under different filters is
-`invalid_cursor` rather than a page of some other result set. Every row carries
-`matchStatus`, since the list is no longer single-status.
+The Go wire types of these routes, `pkg/api/wire.gen.go`, are generated from the
+full contract. To change one, edit the YAML first, run `make gen-types` here and in
+`services/gateway/web`, and then change the handler; `make check-gen` in the same
+two places fails when the committed files are stale. The types do not check status
+codes, which optional fields appear, or error kinds. The contract tests cover
+those.
 
 ## Source scheduling
 
@@ -211,19 +157,14 @@ match and is fenced by an explicit transition table:
 | `exhausted` | `suppressed` | Discard: the operator decides against the release. |
 
 It carries no claim token because it touches no lease: no source state in the table
-carries one, since leases exist only on unmatched rows. The endpoint accepts every
-label in the closed `MatchStatus` vocabulary as a target — anything else is rejected at
-the request boundary with `400 invalid_request` so garbage never reaches SQL. Which
-transitions are on offer is entirely the table's: `unmatched → suppressed` has no row,
-so the matcher's claim-fenced submit stays the only route out of the queue. A target the
-table does not carry from the current status is `409 invalid_transition` naming both ends.
+carries one, since leases exist only on unmatched rows. Which transitions are on offer
+is entirely the table's: `unmatched → suppressed` has no row, so the matcher's
+claim-fenced submit stays the only route out of the queue.
 
-`ref` is required for a transition into `matched` and rejected for every other target.
-A ref on a target that takes none is `400 invalid_request` regardless of the row's state,
-because it is a malformed body; the ref that `matched` requires is checked *after* the
-table, so a transition that was never on offer is reported as the conflict it is rather
-than as a complaint about the body. A supplied ref is shape-validated exactly as queue
-submit validates one — opaque, never resolved.
+A ref on a target that takes none is refused regardless of the row's state, because it
+is a malformed body; the ref that `matched` requires is checked *after* the table, so a
+transition that was never on offer is reported as the conflict it is rather than as a
+complaint about the body.
 
 Each target owns what it writes. A hand match records the operator's `ref` at confidence
 `1.0` (a person deciding by hand is certain by definition — this is not a matching
@@ -237,16 +178,11 @@ the optional `reason`. A request asking for the state the row is already in is a
 idempotent no-op that appends no second row; for a hand match that means the same ref
 *at* operator confidence, so affirming a low-confidence auto-match still applies.
 
-`GET /api/releases/v1/{infohash}` returns the single-release full context view:
-representative release fields, `matchStatus`, nullable derived fields (`magnet`,
-`sizeBytes`, `ref`, `confidence`, `firstMatchedAt`), `attemptCount`,
-timestamps, `rawItems`, and `matchEvents`. The response deliberately excludes
-lease internals (`claimToken`, `claimedAt`, `leaseExpiresAt`). `rawItems` are
-ordered by `id ASC`. `matchEvents` are ordered chronologically by `created_at ASC,
-id ASC`. Match events are intentionally unpaginated in v1; revisit pagination only
-if event counts grow enough to make responses large. Lists stay magnet-free, but
-release detail includes `magnet` because it is a single-row full-context lookup
-rather than a paged listing.
+Release detail deliberately excludes lease internals (`claimToken`, `claimedAt`,
+`leaseExpiresAt`). Match events are unpaginated in v1; revisit pagination only if
+event counts grow enough to make responses large. Lists stay magnet-free, but release
+detail includes `magnet` because it is a single-row full-context lookup rather than a
+paged listing.
 
 ## Consumer surface
 
@@ -255,8 +191,6 @@ This service serves REST only. Agent-facing MCP tools — `list_releases`,
 the endpoints above. The gateway owns the tool names, schemas, annotations, and
 error projection; nothing here should grow a second copy of them.
 
-The REST `/api/releases/v1/{infohash}/magnet` endpoint returns `{ "infohash": "...", "magnet": "..." }`,
-and serves it only while the release is `matched`. A known release in any other status is
-`409 not_matched` with the current `matchStatus` in the error `data`; an unknown infohash stays
-`404 not_found`. Release detail is unaffected — it is a management surface, not a pipeline one,
-so it keeps returning the stored `magnet` regardless of status.
+The magnet route serves only `matched` releases, because the download pipeline is
+only ever supposed to hold those. Release detail is unaffected: it is a management
+surface, not a pipeline one, so it returns the stored `magnet` regardless of status.

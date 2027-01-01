@@ -99,17 +99,6 @@ func (d *Dispatcher) ClaimTyped(ctx context.Context, req api.ClaimRequest) (api.
 	return out, nil
 }
 
-func (d *Dispatcher) Submit(ctx context.Context, input []byte) ([]byte, error) {
-	var req api.SubmitRequest
-	if err := json.Unmarshal(input, &req); err != nil {
-		return nil, err
-	}
-	if err := d.SubmitTyped(ctx, req); err != nil {
-		return nil, err
-	}
-	return []byte(`{"ok":true}`), nil
-}
-
 func (d *Dispatcher) SubmitTyped(ctx context.Context, req api.SubmitRequest) error {
 	switch req.Status {
 	case api.SubmitStatusMatched, api.SubmitStatusUnmatched, api.SubmitStatusSuppressed:
@@ -127,17 +116,6 @@ func (d *Dispatcher) SubmitTyped(ctx context.Context, req api.SubmitRequest) err
 		return err
 	}
 	return nil
-}
-
-func (d *Dispatcher) SetStatus(ctx context.Context, input []byte) ([]byte, error) {
-	var req api.SetStatusRequest
-	if err := json.Unmarshal(input, &req); err != nil {
-		return nil, err
-	}
-	if err := d.SetStatusTyped(ctx, "", req); err != nil {
-		return nil, err
-	}
-	return []byte(`{"ok":true}`), nil
 }
 
 // SetStatusTyped applies an operator status change. The transition table in
@@ -160,14 +138,6 @@ func (d *Dispatcher) SetStatusTyped(ctx context.Context, infohash string, req ap
 		Ref:      req.Ref,
 		Reason:   req.Reason,
 	})
-}
-
-func (d *Dispatcher) QueueStats(ctx context.Context, input []byte) ([]byte, error) {
-	out, err := d.QueueStatsTyped(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(out)
 }
 
 func (d *Dispatcher) QueueStatsTyped(ctx context.Context) (api.QueueStats, error) {
@@ -376,12 +346,4 @@ func ErrorKind(err error) string {
 	default:
 		return ""
 	}
-}
-
-func timeStringPtr(t *time.Time) *string {
-	if t == nil {
-		return nil
-	}
-	s := t.Format(time.RFC3339Nano)
-	return &s
 }

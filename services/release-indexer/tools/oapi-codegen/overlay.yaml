@@ -1,0 +1,29 @@
+# Go details of the wire types: shared types and pointers. They stay out of the
+# contract. An action whose target matches nothing fails the generator.
+overlay: 1.0.0
+info:
+  title: Go wire types
+  version: v1
+actions:
+  # Only the schemas become types.
+  - target: $.paths.*
+    remove: true
+  - target: $.components['parameters','responses']
+    remove: true
+
+  # Types shared with code that the contract does not describe.
+  - target: $.components.schemas.SetStatusRequest.properties.status
+    update: {x-go-type: MatchStatus}
+  - target: $.components.schemas.CrawlResult.properties.stopReason
+    update: {x-go-type: string}
+
+  # Nullable fields are pointers. Optional fields are pointers only where the
+  # service tells absent from empty.
+  - target: $.components.schemas..[?@.nullable == true]
+    update: {x-go-type-skip-optional-pointer: false}
+  - target: $.components.schemas.ReleaseList.properties.nextCursor
+    update: {x-go-type-skip-optional-pointer: false}
+  - target: $.components.schemas.CrawlResult.properties['oldestPublishedAt','newestPublishedAt']
+    update: {x-go-type-skip-optional-pointer: false}
+  - target: $.components.schemas.SubmitRequest.properties.confidence
+    update: {x-go-type-skip-optional-pointer: false}

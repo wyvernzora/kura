@@ -1,0 +1,12 @@
+ETag:
+  description: >-
+    Hash of the response content. Send it back as If-None-Match to get 304
+    while the content is unchanged.
+  schema:
+    type: string
+
+NotModified:
+  description: The content still matches the ETag sent as If-None-Match. There is no body.
+  headers:
+    ETag:
+      $ref: "#/ETag"

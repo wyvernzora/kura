@@ -42,8 +42,9 @@ func (e *JobTimeoutError) Error() string {
 	return fmt.Sprintf("job %s (%s) timed out after %s", e.JobID, e.JobKind, e.Elapsed)
 }
 
-// JobBusyError indicates a cross-kind submission was rejected because
-// a different-kind job for the same series is already running.
+// JobBusyError indicates a submission was rejected because a job of a
+// different kind, or of the same kind with different input, is already
+// running for the same series. A zero Series means the library as a whole.
 // Existing carries the running job's identity so the caller can
 // surface it.
 type JobBusyError struct {
@@ -61,5 +62,9 @@ type BusyHandle struct {
 }
 
 func (e *JobBusyError) Error() string {
-	return fmt.Sprintf("job for series %s busy: %s job %s already running", e.Series, e.Existing.Kind, e.Existing.JobID)
+	scope := "library"
+	if !e.Series.IsZero() {
+		scope = "series " + e.Series.String()
+	}
+	return fmt.Sprintf("%s busy: %s job %s already running", scope, e.Existing.Kind, e.Existing.JobID)
 }

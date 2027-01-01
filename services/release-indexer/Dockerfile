@@ -11,6 +11,10 @@ RUN go mod download
 # Copy the whole release-indexer module.
 COPY . .
 
+# Generate the OpenAPI document the binary embeds. GOOS and GOARCH stay unset
+# here: the generator runs on the build platform.
+RUN go generate ./internal/rest/openapi
+
 ARG VERSION=dev
 ARG COMMIT=unknown
 ARG TARGETOS=linux

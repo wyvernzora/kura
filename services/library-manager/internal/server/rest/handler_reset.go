@@ -8,18 +8,8 @@ import (
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
-
-// resetRequest is the POST /api/library/v1/series/{ref}/reset body.
-//
-// Episode and All are mutually exclusive on the staged-episode side;
-// trashIds and extraIds drop staged trash/extras records by ULID.
-type resetRequest struct {
-	Episode  string   `json:"episode,omitempty"`
-	All      bool     `json:"all,omitempty"`
-	TrashIDs []string `json:"trashIds,omitempty"`
-	ExtraIDs []string `json:"extraIds,omitempty"`
-}
 
 func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	ref, err := s.resolveRefPath(r.PathValue("ref"))
@@ -27,21 +17,21 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	var req resetRequest
+	var req api.ResetRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return
 	}
 	in := workflow.ResetInput{Ref: ref, All: req.All}
 	if req.Episode != "" {
-		ep, perr := refs.ParseEpisode(req.Episode)
+		ep, perr := refs.ParseEpisodeMarker(req.Episode)
 		if perr != nil {
 			writeError(w, &validationError{msg: fmt.Sprintf("episode: %v", perr)})
 			return
 		}
 		in.Episode = ep
 	}
-	for _, raw := range req.TrashIDs {
+	for _, raw := range req.TrashIds {
 		id, perr := ulid.Parse(raw)
 		if perr != nil {
 			writeError(w, &validationError{msg: fmt.Sprintf("trashIds[%q]: %v", raw, perr)})
@@ -49,7 +39,7 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 		}
 		in.TrashIDs = append(in.TrashIDs, id)
 	}
-	for _, raw := range req.ExtraIDs {
+	for _, raw := range req.ExtraIds {
 		id, perr := ulid.Parse(raw)
 		if perr != nil {
 			writeError(w, &validationError{msg: fmt.Sprintf("extraIds[%q]: %v", raw, perr)})

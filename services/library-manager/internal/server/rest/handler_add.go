@@ -6,30 +6,11 @@ import (
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
-// addRequest is the POST /api/library/v1/series body. Mirrors the MCP
-// add_series tool shape: `ref` is the metadata ref (resolved upstream
-// via /resolve), `directory` overrides the new on-disk directory
-// name, `ordering` pins the spine ordering.
-type addRequest struct {
-	Ref       string `json:"ref"`
-	Directory string `json:"directory,omitempty"`
-	Ordering  string `json:"ordering,omitempty"`
-}
-
-// importRequest is the POST /api/library/v1/series/import body. Mirrors
-// import_series: `ref` is the metadata ref, `directory` is the existing
-// directory under the library root to adopt.
-type importRequest struct {
-	Ref       string `json:"ref"`
-	Directory string `json:"directory"`
-	Force     bool   `json:"force,omitempty"`
-	Ordering  string `json:"ordering,omitempty"`
-}
-
 func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
-	var req addRequest
+	var req api.AddRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return
@@ -57,7 +38,7 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
-	var req importRequest
+	var req api.ImportRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return

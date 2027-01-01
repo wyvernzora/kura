@@ -1,0 +1,279 @@
+SeriesRef:
+  name: ref
+  in: path
+  required: true
+  description: Metadata ref of the series, provider:id. Directory names are not accepted.
+  schema:
+    type: string
+  example: tvdb:370070
+
+SeriesNotFound:
+  description: >-
+    The library does not track this ref. A tracked ref is also reported as
+    not found while the library index is still being rebuilt.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/ErrorEnvelope"
+
+ListResult:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ListRow"
+    nextCursor:
+      type: string
+      description: Present when more rows follow.
+    dataChanged:
+      type: boolean
+      description: >-
+        True when the membership or order of the filtered list changed since
+        the cursor was issued. Changed row content does not count.
+
+ListRow:
+  type: object
+  description: >-
+    One series. Counts exclude specials, and episodes that have not aired
+    unless they have active or staged media.
+  required: [status, title, seasonsAvailable, seasonCount, episodesAvailable, episodeCount]
+  properties:
+    status:
+      $ref: "#/ListStatus"
+    isAiring:
+      type: boolean
+      description: Omitted when false.
+    staged:
+      type: boolean
+      description: >-
+        True when a regular episode has staged media. Staged specials, trash
+        and extras do not count. Omitted when false.
+    title:
+      type: string
+    canonicalTitle:
+      type: string
+    seasonsAvailable:
+      type: integer
+    seasonCount:
+      type: integer
+    episodesAvailable:
+      type: integer
+    episodeCount:
+      type: integer
+    ref:
+      type: string
+      description: Metadata ref. Absent for untracked directories.
+    resolutions:
+      type: array
+      description: Distinct resolutions of the active media, best first.
+      items:
+        type: string
+    sources:
+      type: array
+      description: Distinct sources of the active media, best first.
+      items:
+        type: string
+    tags:
+      type: array
+      items:
+        type: string
+    posterUrl:
+      type: string
+    posterThumbnailUrl:
+      type: string
+    dateAdded:
+      type: string
+    lastAired:
+      type: string
+    lastScanned:
+      type: string
+    searchKey:
+      type: string
+      description: Folded titles for client-side fuzzy search. Not for display.
+    error:
+      type: string
+      description: Why the row could not be computed, when status is error.
+
+ListStatus:
+  type: string
+  description: >-
+    complete: every aired regular episode has active or staged media.
+    incomplete: one has neither, or there are no regular episodes. Specials
+    do not count, so a complete series may lack one. error: the series could
+    not be read. untracked: a directory Kura does not manage.
+  enum: [complete, incomplete, error, untracked]
+
+Show:
+  type: object
+  required: [ref, directory, root, preferredTitle, status, seasons]
+  properties:
+    ref:
+      type: string
+      description: Metadata ref.
+    directory:
+      type: string
+      description: Name of the series directory. Not usable as a ref.
+    root:
+      type: string
+      description: The series directory as a library:<rel> selector.
+    generation:
+      type: integer
+      description: Increases when the identity, ordering or active media of the series change.
+    lastScanned:
+      type: string
+    preferredTitle:
+      type: string
+    canonicalTitle:
+      type: string
+    tags:
+      type: array
+      items:
+        type: string
+    status:
+      $ref: "#/ListStatus"
+    isAiring:
+      type: boolean
+      description: Omitted when false.
+    artwork:
+      $ref: "#/ArtworkShow"
+    seasons:
+      type: array
+      items:
+        $ref: "#/SeasonShow"
+    stagedTrash:
+      type: array
+      description: Files the next reconcile moves to trash.
+      items:
+        $ref: "#/StagedTrash"
+    stagedExtras:
+      type: array
+      description: Files or directories the next reconcile places into a season's Extra folder.
+      items:
+        $ref: "#/StagedExtra"
+
+ArtworkShow:
+  type: object
+  properties:
+    poster:
+      $ref: "#/PosterShow"
+
+PosterShow:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+    thumbnailUrl:
+      type: string
+    language:
+      type: string
+
+SeasonShow:
+  type: object
+  required: [number, summary]
+  properties:
+    number:
+      type: integer
+      description: Season number. 0 holds specials.
+    summary:
+      $ref: "#/SeasonSummary"
+    episodes:
+      type: array
+      description: Omitted when no episode passed the filters.
+      items:
+        $ref: "#/EpisodeShow"
+
+SeasonSummary:
+  type: object
+  description: Counts over the episodes that passed the filters.
+  required: [episodeCount, present, missing, staged, pending]
+  properties:
+    episodeCount:
+      type: integer
+    present:
+      type: integer
+    missing:
+      type: integer
+    staged:
+      type: integer
+    pending:
+      type: integer
+
+EpisodeShow:
+  type: object
+  required: [episode, status]
+  properties:
+    episode:
+      $ref: "#/EpisodeRef"
+    aired:
+      type: string
+      description: Air date, YYYY-MM-DD.
+    status:
+      $ref: "#/EpisodeStatus"
+    preferredTitle:
+      type: string
+    canonicalTitle:
+      type: string
+    active:
+      $ref: "media.yaml#/MediaShow"
+    staged:
+      $ref: "media.yaml#/MediaShow"
+
+EpisodeStatus:
+  type: string
+  description: >-
+    pending: not aired and no media. missing: aired and no media.
+    present: has active media. staged: has media waiting for a
+    reconcile.
+  enum: [pending, missing, present, staged]
+
+EpisodeRef:
+  type: string
+  description: Season and episode number. Season 0 holds specials.
+  pattern: "^S[0-9]{2,}E[0-9]{4,}$"
+  example: S01E0001
+
+StagedTrash:
+  type: object
+  required: [id, path, sizeBytes, modifiedAt]
+  properties:
+    id:
+      type: string
+    path:
+      type: string
+      description: series:<rel> selector.
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time
+    addedAt:
+      type: string
+      format: date-time
+    companions:
+      type: array
+      items:
+        $ref: "media.yaml#/CompanionShow"
+
+StagedExtra:
+  type: object
+  required: [id, season, path, isDir]
+  properties:
+    id:
+      type: string
+    season:
+      type: integer
+    path:
+      type: string
+      description: inbox:<rel> selector.
+    prefix:
+      type: string
+      description: Folder below the season's Extra folder.
+    isDir:
+      type: boolean
+    addedAt:
+      type: string
+      format: date-time

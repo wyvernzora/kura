@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/errkind"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
 // fakeCoded implements errkind.Coded with chosen kind/category for
@@ -101,7 +102,7 @@ func TestWriteError_RendersJSON(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status: got %d want 400", rec.Code)
 	}
-	var env errorEnvelope
+	var env api.ErrorEnvelope
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}

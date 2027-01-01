@@ -53,11 +53,12 @@ type ApplyReconcileInput struct {
 }
 
 // ApplyReconcile loads the persisted plan, opens the apply log, and
-// dispatches to reconcile.Apply. Always returns a tracked *jobs.Job;
-// plan-load failures surface inside the goroutine as terminal errors.
+// dispatches to reconcile.Apply. Returns a tracked *jobs.Job unless other
+// work on the series is running (see jobs.Submit); plan-load failures
+// surface inside the goroutine as terminal errors.
 func ApplyReconcile(ctx context.Context, deps Deps, in ApplyReconcileInput) *jobs.Job[reconcile.ApplyResult] {
 	rd := reconcileDeps(deps)
-	return jobs.Submit(deps.Jobs, ctx, jobs.KindReconcileApply, in.Ref, func(jobCtx context.Context) (reconcile.ApplyResult, error) {
+	return jobs.Submit(deps.Jobs, ctx, jobs.KindReconcileApply, in.Ref, in, func(jobCtx context.Context) (reconcile.ApplyResult, error) {
 		plan, applied, err := planfile.ReadPlan(deps.LibRoot, in.Ref, in.Token)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {

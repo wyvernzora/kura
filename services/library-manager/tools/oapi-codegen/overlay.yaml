@@ -1,0 +1,87 @@
+# Go details of the wire types: names, domain types and pointers. They stay out
+# of the contract. An action whose target matches nothing fails the generator.
+overlay: 1.0.0
+info:
+  title: Go wire types
+  version: v1
+actions:
+  # Only the schemas become types.
+  - target: $.paths.*
+    remove: true
+  - target: $.components['parameters','headers','responses']
+    remove: true
+
+  # Go names that would mislead in the contract: staged trash is not in the trash
+  # yet, and more than episodes have a status.
+  - target: $.components.schemas.StagedTrash
+    update: {x-go-name: TrashItemShow}
+  - target: $.components.schemas.StagedExtra
+    update: {x-go-name: ExtraItemShow}
+  - target: $.components.schemas.EpisodeStatus
+    update: {x-go-name: Status}
+
+  # The generator writes StepIds.
+  - target: $.components.schemas..stepIds
+    update: {x-go-name: StepIDs}
+
+  # Fields are sorted by name, but an inbox entry starts with its path.
+  - target: $.components.schemas.InboxEntry.properties.path
+    update: {x-order: 0}
+
+  # Domain types.
+  - target: $.components.schemas.EpisodeRef
+    update:
+      x-go-type: refs.Episode
+      x-go-type-import: &refs
+        path: github.com/wyvernzora/kura/services/library-manager/pkg/api/refs
+  - target: $.components.schemas['Show','ListRow','AddResult','Candidate','SeriesTags','TrashSeriesEntry'].properties.ref
+    update: {x-go-type: refs.Metadata, x-go-type-import: *refs}
+  - target: $.components.schemas['Show','AddResult','RecoverReconcile','TrashSeriesEntry','TrashSeriesEmpty','TrashEmptyFailure'].properties.directory
+    update: {x-go-type: refs.Series, x-go-type-import: *refs}
+  - target: $.components.schemas.ReconcilePlanDetail.properties.series
+    update: {x-go-type: refs.Series, x-go-type-import: *refs}
+  - target: $.components.schemas.RecoverReconcile.properties.priorHolder
+    update:
+      x-go-type: coord.Holder
+      x-go-type-import: {path: github.com/wyvernzora/kura/services/library-manager/internal/coord}
+
+  # Values the service already holds as text.
+  - target: $.components.schemas['MediaShow','CompanionShow','StagedTrash','StagedExtra','InboxEntry'].properties['modifiedAt','addedAt']
+    update: {x-go-type: string}
+  - target: $.components.schemas.InboxEntry.properties.kind
+    update: {x-go-type: string}
+  - target: $.components.schemas.JobStatus.properties['startedAt','endedAt','state']
+    update: {x-go-type: string}
+  - target: $.components.schemas.JobProgress.properties.status
+    update: {x-go-type: string}
+  - target: $.components.schemas.JobKind
+    update: {x-go-type: string}
+  - target: $.components.schemas.ErrorEnvelope.properties.category
+    update: {x-go-type: string}
+  - target: $.components.schemas.ReconcileChange.properties.kind
+    update: {x-go-type: string}
+  - target: $.components.schemas.StageEpisodeResult.properties.status
+    update: {x-go-type: string}
+  # A union type would need the generator's runtime package.
+  - target: $.components.schemas.JobStatus.properties.result
+    update:
+      x-go-type: json.RawMessage
+      x-go-type-import: {path: encoding/json}
+
+  # Optional objects and times are pointers, other optional fields are not.
+  - target: $.components.schemas.Show.properties.artwork
+    update: &pointer {x-go-type-skip-optional-pointer: false}
+  - target: $.components.schemas.ArtworkShow.properties.poster
+    update: *pointer
+  - target: $.components.schemas.EpisodeShow.properties['active','staged']
+    update: *pointer
+  - target: $.components.schemas.JobStatus.properties['progress','error']
+    update: *pointer
+  - target: $.components.schemas.ResetResult.properties.record
+    update: *pointer
+  - target: $.components.schemas.RecoverReconcile.properties.priorHolder
+    update: *pointer
+  - target: $.components.schemas.ReconcilePlan.properties.createdAt
+    update: *pointer
+  - target: $.components.schemas['ReconcileChange','ReconcileTrashChange','ReconcileReplaced'].properties['modifiedAt','replaced']
+    update: *pointer

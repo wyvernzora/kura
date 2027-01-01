@@ -1,0 +1,34 @@
+post:
+  operationId: claim_releases
+  tags: [queue]
+  description: |-
+    Lease unmatched releases to a matcher.
+
+    Each item carries a claimToken and the time its lease expires. Send the
+    token back with submit_release_match before then. A release whose lease has
+    expired can be claimed again, with a new token. An empty items array means
+    there is nothing to claim.
+  requestBody:
+    required: true
+    description: Claim options. Send an empty object for the defaults.
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/queue.yaml#/ClaimRequest"
+  responses:
+    "200":
+      description: The leased releases.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/queue.yaml#/ClaimResponse"
+    "400":
+      description: A missing or malformed request body (invalid_request).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "413":
+      $ref: "../schemas/errors.yaml#/BodyTooLarge"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

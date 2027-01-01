@@ -1,0 +1,47 @@
+# reconcile_missing_source: a plan replaces E01 and adds E02, but the
+# inbox file of E02 is gone when it is applied. Apply must refuse the
+# whole plan before its first move:
+#   - E01 keeps its old file and nothing goes to trash.
+#   - Scan, plan and apply again fail the same way.
+#   - Once the file is back, a new plan applies both episodes.
+
+kura_add stub:1001
+kura_stage $KURA_LAST_REF S01E0001 old.mp4
+kura_plan $KURA_LAST_REF
+kura_apply $KURA_LAST_REF $KURA_PLAN_TOKEN
+
+kura_stage_replace $KURA_LAST_REF S01E0001 new.mp4
+kura_stage $KURA_LAST_REF S01E0002 e02.mp4
+kura_plan $KURA_LAST_REF
+rm e02.mp4
+
+! kura_apply $KURA_LAST_REF $KURA_PLAN_TOKEN
+kura_series_dir $KURA_LAST_REF
+exec cat $KURA_SERIES_DIR/'Season 1/Stub Show - S01E01 (Unknown 1080p).mp4'
+stdout '^old file$'
+kura_trash_list $KURA_LAST_REF
+stdout '"totalEntries":0'
+
+kura_scan $KURA_LAST_REF
+kura_plan $KURA_LAST_REF
+! kura_apply $KURA_LAST_REF $KURA_PLAN_TOKEN
+exec cat $KURA_SERIES_DIR/'Season 1/Stub Show - S01E01 (Unknown 1080p).mp4'
+stdout '^old file$'
+kura_trash_list $KURA_LAST_REF
+stdout '"totalEntries":0'
+
+kura_mkfile e02.mp4
+kura_plan $KURA_LAST_REF
+kura_apply $KURA_LAST_REF $KURA_PLAN_TOKEN
+stdout '"appliedSteps":3'
+exec cat $KURA_SERIES_DIR/'Season 1/Stub Show - S01E01 (Unknown 1080p).mp4'
+stdout '^new file$'
+kura_trash_list $KURA_LAST_REF
+stdout '"totalEntries":1'
+
+-- old.mp4 --
+old file
+-- new.mp4 --
+new file
+-- e02.mp4 --
+second episode
