@@ -7,9 +7,10 @@ get:
     Poll this after scan_series, stage_series_media or apply_series_reconcile
     until state is succeeded or failed. A succeeded job carries its result, a failed job
     its error. A succeeded stage_series_media can still have skipped files,
-    and only the result lists them. A job that a server restart interrupted
-    is reported as failed. Jobs are kept for a limited time; the library
-    state itself is available through get_series.
+    and only the result lists them. A server restart interrupts a running
+    job. It is then reported as failed, but an interrupted stage_series_media
+    can report succeeded with the remaining files skipped. Jobs are kept for
+    a limited time; the library state itself is available through get_series.
 
     Some clients leave the result out when it is too large. The state still
     holds then, but skipped files may be hidden. Read the whole job over REST
