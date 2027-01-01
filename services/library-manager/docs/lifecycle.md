@@ -585,7 +585,7 @@ is designed assuming this escape hatch exists.
 | Situation | Recovery |
 |---|---|
 | `.kura/` totally gone or `series.json` missing/corrupt | Operator removes any partial `.kura/series.json` content. Then `import <directory> [terms...]` to re-establish identity and spine. Then `scan <selector>` to adopt files. Trash and logs are preserved through this flow. |
-| Staged records reference stale or unreachable files but `series.json` is parseable | `reset <selector> --all`, then `scan <selector>`. |
+| Staged records reference stale or unreachable files but `series.json` is parseable | Follow "After a refused apply" above. `reset <selector> --all` would also discard the staged entries that are good. |
 | `series.json` is parseable but logically wedged in some other way | Operator removes `series.json`. Then `import <directory> [terms...]` and `scan <selector>` to rebuild from filesystem + provider. |
 | Wedged plan log files | Operator removes the offending JSONL files in `<series>/.kura/reconcile/`. They are append-only forensic; no verb consults them outside `reconcile apply`'s own token lookup. |
 | Spine is significantly out of date relative to current TVDB state | `scan <selector>` to refresh. |
