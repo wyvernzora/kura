@@ -3,6 +3,7 @@ web/dist
 web/storybook-static
 web/.vite
 bin
+mcp/.venv
 **/*.log
 **/*.tsbuildinfo
 Dockerfile

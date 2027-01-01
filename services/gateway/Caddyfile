@@ -66,6 +66,15 @@
 		}
 	}
 
+	# The MCP server that is built from the OpenAPI contracts of the leaves. It
+	# calls them through this listener.
+	@mcp_v2 path /mcp/v2 /mcp/v2/*
+	handle @mcp_v2 {
+		rewrite * /mcp/v2
+		header >Cache-Control "no-store"
+		reverse_proxy 127.0.0.1:8082
+	}
+
 	# Each leaf owns one stable prefix, so routing needs no enumerated
 	# route lists and no ordering between the two services. handle_path
 	# is deliberately not used anywhere here — it would strip the prefix

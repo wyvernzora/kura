@@ -73,6 +73,28 @@ func testN8NTriggerWorkflow(t *testing.T) {
 	}
 }
 
+// testN8NMCPClients runs the two MCP nodes of n8n. MCP Client calls a tool.
+// MCP Client Tool, which n8n's agents use, lists the tools and then calls one.
+func testN8NMCPClients(t *testing.T) {
+	stack := startProductStack(t)
+	session := connectMCPV2(t, stack.gatewayURL)
+	addSeries(t, session)
+
+	runtime := stack.prepareN8N(t)
+	stack.importN8NWorkflow(t, runtime, "mcp-client-workflow.json")
+	stack.runN8NOneShot(t, "n8n-execute-kura-product-mcp-client", n8nImage,
+		[]string{"execute", "--id=kura-product-mcp-client", "--rawOutput"},
+		runtime.env, runtime.binds,
+	)
+
+	series := callTool(t, session, "get_series", map[string]any{"ref": productRef})
+	for _, tag := range []string{"n8n:mcp-client", "n8n:mcp-client-tool"} {
+		if !containsString(series["tags"], tag) {
+			t.Fatalf("series tags after n8n = %#v, want %s", series["tags"], tag)
+		}
+	}
+}
+
 type n8nRuntime struct {
 	env   map[string]string
 	binds []string

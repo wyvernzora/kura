@@ -5,6 +5,7 @@ SeriesRef:
   description: Metadata ref of the series, provider:id. Directory names are not accepted.
   schema:
     type: string
+    pattern: "^[^:]+:[\\s\\S]"
   example: tvdb:370070
 
 SeriesNotFound:

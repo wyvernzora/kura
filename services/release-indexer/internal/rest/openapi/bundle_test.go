@@ -4,9 +4,12 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/wyvernzora/kura/services/release-indexer/internal/infohash"
 )
 
 func operations(doc *openapi3.T) map[string]*openapi3.Operation {
@@ -33,6 +36,45 @@ func TestGenerate_AgentOperations(t *testing.T) {
 	want := []string{"get_magnet", "get_release", "list_releases"}
 	if got := slices.Sorted(maps.Keys(operations(doc))); !slices.Equal(got, want) {
 		t.Errorf("operations = %v, want %v", got, want)
+	}
+}
+
+// A client puts the infohash into the path, where an empty one or the name of
+// a fixed route would select another operation.
+func TestBundle_ShapesPathParameters(t *testing.T) {
+	const (
+		hex    = "4b7e3a050b355055f3cd149c5e68d9ea4576b692"
+		base32 = "JN7DUBILGVIFL46NCSOF42GZ5JCXNNUS"
+	)
+	accepted := []string{
+		hex, strings.ToUpper(hex), base32, strings.ToLower(base32), " " + base32 + " ",
+		"urn:btih:" + base32, "magnet:?xt=urn:btih:" + hex + "&dn=Show",
+	}
+	for _, value := range accepted {
+		if got, err := infohash.NormalizeInfohash(value); err != nil || got != hex {
+			t.Errorf("the service reads %q as %q, %v", value, got, err)
+		}
+	}
+	raw, err := Bundle("openapi.yaml", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := openapi3.NewLoader().LoadFromData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"get_release", "get_magnet"} {
+		schema := operations(doc)[id].Parameters.GetByInAndName(openapi3.ParameterInPath, "infohash").Schema.Value
+		for _, value := range accepted {
+			if err := schema.VisitJSON(value); err != nil {
+				t.Errorf("%s refuses %q: %v", id, value, err)
+			}
+		}
+		for _, value := range []string{"", "openapi.json", "ingest", "queue", "sources"} {
+			if schema.VisitJSON(value) == nil {
+				t.Errorf("%s accepts %q", id, value)
+			}
+		}
 	}
 }
 

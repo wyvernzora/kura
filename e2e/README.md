@@ -19,7 +19,9 @@ through the gateway.
 The n8n coverage imports real credentials and workflows into n8n. One workflow
 executes the action node across release queue and library operations. A second
 publishes the polling trigger and lets a live n8n server claim and submit work.
-Both workflows talk only to the product gateway.
+A third runs n8n's own MCP nodes against `/mcp/v2`: MCP Client calls a tool, and
+MCP Client Tool lists the tools before it calls one. All workflows talk only to
+the product gateway.
 
 ## Deferred web UI coverage
 

@@ -60,7 +60,7 @@ paths:
     $ref: paths/reindex.yaml
   /api/library/v1/scan:
     $ref: paths/scan.yaml
-  /api/library/v1/jobs/{job}:
+  /api/library/v1/jobs/{jobId}:
     $ref: paths/jobs_job.yaml
-  /api/library/v1/jobs/{job}/stream:
+  /api/library/v1/jobs/{jobId}/stream:
     $ref: paths/jobs_job_stream.yaml

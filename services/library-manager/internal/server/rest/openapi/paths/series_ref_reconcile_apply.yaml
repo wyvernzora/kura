@@ -37,6 +37,12 @@ post:
     Then do not scan, plan or apply again on your own. Report the failure to
     the user. If the job failed with busy, a crashed apply may have left its
     claim, which the operator clears with `kura reconcile recover`.
+
+    A call refused with busy started nothing. data.existing names the job that
+    is running: poll get_job with data.existing.jobId until it has finished. If
+    it was an apply that failed, the failure guidance above applies. Otherwise
+    the token is usually stale by then, so plan again and show the new plan to
+    the user.
   parameters:
     - $ref: "../schemas/series.yaml#/SeriesRef"
   requestBody:
@@ -57,15 +63,6 @@ post:
     "404":
       $ref: "../schemas/series.yaml#/SeriesNotFound"
     "409":
-      description: >-
-        Another job is running for this series (busy), and nothing was started.
-        data.existing names it. Poll get_job with data.existing.jobId until that
-        job has finished. If it was an apply that failed, follow the failure
-        guidance above instead. Otherwise the token is usually stale by then, so
-        plan again and show the new plan to the user.
-      content:
-        application/json:
-          schema:
-            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
+      $ref: "../schemas/jobs.yaml#/SeriesJobRunning"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"

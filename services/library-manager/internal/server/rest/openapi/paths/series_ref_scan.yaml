@@ -11,6 +11,11 @@ post:
     read the library state through get_series. If a scan of this series
     with the same options is already running, its jobId is returned.
 
+    A call refused with busy started nothing. data.existing names the job that
+    is running: poll get_job with data.existing.jobId until it has finished, then
+    scan again. If it was an apply that failed, follow the failure guidance of
+    apply_series_reconcile instead.
+
     A job that failed with busy changed nothing: another operation holds the
     series. If a new scan fails the same way, a crashed apply may have left its
     claim: stop retrying and tell the operator, who runs

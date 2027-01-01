@@ -26,6 +26,9 @@ storybook-static/
 # TanStack Router file-based plugin generates this on dev/build.
 /services/webui/src/routeTree.gen.ts
 
+# Python tooling
+__pycache__/
+
 # Machine-local working dirs and env (session/agent state, scratch notes)
 scratch
 .claude

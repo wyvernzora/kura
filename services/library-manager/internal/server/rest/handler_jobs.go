@@ -30,9 +30,9 @@ const (
 
 var jobIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_\-]{1,128}$`)
 
-// handleJobStatus serves GET /api/library/v1/jobs/{job}.
+// handleJobStatus serves GET /api/library/v1/jobs/{jobId}.
 func (s *Server) handleJobStatus(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("job")
+	id := r.PathValue("jobId")
 	if !jobIDPattern.MatchString(id) {
 		writeError(w, &validationError{msg: fmt.Sprintf("invalid job ID %q", id)})
 		return
@@ -91,7 +91,7 @@ func projectJobError(err error) *api.JobError {
 	return &api.JobError{Kind: errkind.KindInternal, Message: err.Error()}
 }
 
-// handleJobStream serves GET /api/library/v1/jobs/{job}/stream.
+// handleJobStream serves GET /api/library/v1/jobs/{jobId}/stream.
 //
 // SSE events:
 //
@@ -102,7 +102,7 @@ func projectJobError(err error) *api.JobError {
 // Connection closes after the first terminal event. Replays the
 // terminal event when client connects after the job already finished.
 func (s *Server) handleJobStream(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("job")
+	id := r.PathValue("jobId")
 	if !jobIDPattern.MatchString(id) {
 		writeError(w, &validationError{msg: fmt.Sprintf("invalid job ID %q", id)})
 		return

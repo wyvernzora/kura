@@ -375,7 +375,7 @@ are real.
   via `internal/jobs/` regardless of surface. CLI blocks on the job
   and renders inline (operator sees no behavioral change). MCP / REST
   return a `JobHandle` to the client and let it poll `get_job` or
-  `GET /jobs/{id}`. Same registry, same lifecycle, same
+  `GET /jobs/{jobId}`. Same registry, same lifecycle, same
   `jobs.timeout` bounds runaway operations across all surfaces.
 
 ## Hard invariants
@@ -438,8 +438,8 @@ exposed identically across surfaces.
 - **REST** returns `202 Accepted` with `{jobId, statusUrl, streamUrl}`,
   or `409 busy` when conflicting work is running (see
   [rest-api.md](rest-api.md#async-jobs)).
-  Clients poll `GET /api/library/v1/jobs/{id}` or stream
-  `GET /api/library/v1/jobs/{id}/stream` (Server-Sent Events).
+  Clients poll `GET /api/library/v1/jobs/{jobId}` or stream
+  `GET /api/library/v1/jobs/{jobId}/stream` (Server-Sent Events).
 - **Agents** receive a job handle and poll `get_job` through the gateway.
 
 Lifecycle: each job has a ULID, kind (`scan` / `reconcile_apply` / …),

@@ -194,7 +194,7 @@ type InboxList struct {
 	// Entries Newest first.
 	Entries []InboxEntry `json:"entries"`
 
-	// Hint Ways to narrow a truncated listing. The text calls the name_glob parameter nameGlob.
+	// Hint Ways to narrow a truncated listing.
 	Hint []string `json:"hint,omitempty"`
 
 	// Path inbox:<rel> selector of the listed path. Empty for the inbox root.

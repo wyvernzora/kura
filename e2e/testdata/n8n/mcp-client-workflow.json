@@ -1,0 +1,73 @@
+[
+  {
+    "id": "kura-product-mcp-client",
+    "name": "Kura Product MCP Client E2E",
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "nodes": [
+      {
+        "id": "manual",
+        "name": "Manual Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [0, 0],
+        "parameters": {}
+      },
+      {
+        "id": "mcp-client",
+        "name": "MCP Client",
+        "type": "@n8n/n8n-nodes-langchain.mcpClient",
+        "typeVersion": 1.1,
+        "position": [220, 0],
+        "parameters": {
+          "serverTransport": "httpStreamable",
+          "endpointUrl": "http://gateway:8080/mcp/v2",
+          "authentication": "none",
+          "tool": { "__rl": true, "mode": "id", "value": "update_series_tags" },
+          "inputMode": "json",
+          "jsonInput": "{ \"ref\": \"tvdb:12345\", \"tags\": [\"n8n:mcp-client\"] }",
+          "options": {}
+        }
+      },
+      {
+        "id": "arguments",
+        "name": "Arguments",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [440, 0],
+        "parameters": {
+          "mode": "raw",
+          "jsonOutput": "{ \"tool\": \"MCP_Client_Tool_update_series_tags\", \"ref\": \"tvdb:12345\", \"tags\": [\"n8n:mcp-client-tool\"] }",
+          "options": {}
+        }
+      },
+      {
+        "id": "mcp-client-tool",
+        "name": "MCP Client Tool",
+        "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+        "typeVersion": 1.3,
+        "position": [660, 0],
+        "parameters": {
+          "serverTransport": "httpStreamable",
+          "endpointUrl": "http://gateway:8080/mcp/v2",
+          "authentication": "none",
+          "include": "all",
+          "options": {}
+        }
+      }
+    ],
+    "connections": {
+      "Manual Trigger": {
+        "main": [[{ "node": "MCP Client", "type": "main", "index": 0 }]]
+      },
+      "MCP Client": {
+        "main": [[{ "node": "Arguments", "type": "main", "index": 0 }]]
+      },
+      "Arguments": {
+        "main": [[{ "node": "MCP Client Tool", "type": "main", "index": 0 }]]
+      }
+    }
+  }
+]

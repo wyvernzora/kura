@@ -35,8 +35,10 @@ func TestProduct(t *testing.T) {
 	t.Run("partial outage recovery", testPartialOutageRecovery)
 	t.Run("streaming and shutdown", testStreamingAndShutdown)
 	t.Run("MCP through Kubernetes Service authority", testMCPServiceAuthority)
+	t.Run("release to library over MCP v2", testReleaseToLibraryV2)
 	t.Run("n8n action workflow", testN8NActionWorkflow)
 	t.Run("n8n polling trigger workflow", testN8NTriggerWorkflow)
+	t.Run("n8n MCP clients", testN8NMCPClients)
 }
 
 func testReleaseToLibrary(t *testing.T) {
@@ -220,6 +222,69 @@ func testMCPServiceAuthority(t *testing.T) {
 	}
 }
 
+func testReleaseToLibraryV2(t *testing.T) {
+	stack := startProductStack(t)
+	session := connectMCPV2(t, stack.gatewayURL)
+
+	resolved := callTool(t, session, "resolve_series", map[string]any{"terms": []any{productRef}})
+	if candidates, ok := resolved["candidates"].([]any); !ok || len(candidates) != 1 ||
+		stringField(t, candidates[0].(map[string]any), "ref") != productRef {
+		t.Fatalf("resolve_series = %#v, want one candidate %s", resolved, productRef)
+	}
+
+	// The contract withholds force from agents.
+	refused, err := session.CallTool(callContext(t), &mcpsdk.CallToolParams{
+		Name:      "import_series",
+		Arguments: map[string]any{"ref": productRef, "directory": productDir, "force": true},
+	})
+	if err != nil {
+		t.Fatalf("import_series protocol error: %v", err)
+	}
+	if !refused.IsError || !strings.Contains(toolText(refused), "'force' was unexpected") {
+		t.Fatalf("import_series with force: isError = %t, text = %q, want a refusal that names force",
+			refused.IsError, toolText(refused))
+	}
+
+	addSeries(t, session)
+	matchRelease(t, stack)
+	assertReleaseTools(t, session)
+
+	copyMediaFixture(t, stack)
+	waitJob(t, session, callJobTool(t, session, "stage_series_media", map[string]any{
+		"ref": productRef,
+		"episodes": []any{
+			map[string]any{
+				"episode": "S01E01",
+				"media":   "inbox:" + inboxMedia,
+				"source":  "WebRip",
+				"attrs":   map[string]any{"group": "e2e"},
+			},
+		},
+	}))
+	plan := callTool(t, session, "plan_series_reconcile", map[string]any{"ref": productRef})
+	waitJob(t, session, callJobTool(t, session, "apply_series_reconcile", map[string]any{
+		"ref":   productRef,
+		"token": stringField(t, plan, "token"),
+	}))
+	episode := onlyEpisode(t, getSeries(t, session))
+	if episode.Status != "present" || episode.Active == nil ||
+		episode.Active.File != "series:Season 1/"+canonicalMedia {
+		t.Fatalf("episode after apply = %+v, want %s present", episode, canonicalMedia)
+	}
+	if _, err := os.Stat(filepath.Join(stack.libraryRoot, productDir, "Season 1", canonicalMedia)); err != nil {
+		t.Fatalf("canonical media missing: %v", err)
+	}
+
+	stopTimeout := 10 * time.Second
+	if err := stack.release.Stop(stack.ctx, &stopTimeout); err != nil {
+		t.Fatalf("stop release-indexer: %v", err)
+	}
+	assertToolErrorKind(t, session, "list_releases", map[string]any{"limit": 10}, "backend_unavailable")
+	if series := getSeries(t, session); series.Ref != productRef {
+		t.Fatalf("series during release outage = %+v, want %s", series, productRef)
+	}
+}
+
 func connectMCP(t *testing.T, gatewayURL string) *mcpsdk.ClientSession {
 	t.Helper()
 	return connectMCPWithHost(t, gatewayURL, "")
@@ -227,12 +292,36 @@ func connectMCP(t *testing.T, gatewayURL string) *mcpsdk.ClientSession {
 
 func connectMCPWithHost(t *testing.T, gatewayURL, host string) *mcpsdk.ClientSession {
 	t.Helper()
+	return connectMCPAt(t, gatewayURL+"/mcp/v1", host)
+}
+
+// connectMCPV2 uses the Kubernetes Service authority, as n8n does. The gateway
+// is ready before /mcp/v2, which answers 405 to GET once it serves.
+func connectMCPV2(t *testing.T, gatewayURL string) *mcpsdk.ClientSession {
+	t.Helper()
+	endpoint := gatewayURL + "/mcp/v2"
+	status := 0
+	for deadline := time.Now().Add(30 * time.Second); status != http.StatusMethodNotAllowed; {
+		if time.Now().After(deadline) {
+			t.Fatalf("GET %s = %d after 30s, want 405", endpoint, status)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if resp, err := productHTTPClient.Get(endpoint); err == nil {
+			resp.Body.Close()
+			status = resp.StatusCode
+		}
+	}
+	return connectMCPAt(t, endpoint, "kura.kura.svc.cluster.local")
+}
+
+func connectMCPAt(t *testing.T, endpoint, host string) *mcpsdk.ClientSession {
+	t.Helper()
 	client := mcpsdk.NewClient(&mcpsdk.Implementation{
 		Name:    "kura-product-e2e",
 		Version: testVersion,
 	}, nil)
 	transport := &mcpsdk.StreamableClientTransport{
-		Endpoint:   gatewayURL + "/mcp/v1",
+		Endpoint:   endpoint,
 		MaxRetries: -1,
 	}
 	if host != "" {

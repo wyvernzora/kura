@@ -202,7 +202,7 @@ export type InboxList = {
      */
     entries: Array<InboxEntry>;
     /**
-     * Ways to narrow a truncated listing. The text calls the name_glob parameter nameGlob.
+     * Ways to narrow a truncated listing.
      */
     hint?: Array<string>;
     /**
@@ -1125,10 +1125,10 @@ export type getJobData = {
         /**
          * The jobId returned when the job was started.
          */
-        job: string;
+        jobId: string;
     };
     query?: never;
-    url: '/api/library/v1/jobs/{job}';
+    url: '/api/library/v1/jobs/{jobId}';
 };
 
 export type getJobErrors = {
@@ -1163,10 +1163,10 @@ export type streamJobData = {
         /**
          * The jobId returned when the job was started.
          */
-        job: string;
+        jobId: string;
     };
     query?: never;
-    url: '/api/library/v1/jobs/{job}/stream';
+    url: '/api/library/v1/jobs/{jobId}/stream';
 };
 
 export type streamJobErrors = {
@@ -1510,7 +1510,7 @@ export type applySeriesReconcileErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Another job is running for this series (busy), and nothing was started. data.existing names it. Poll get_job with data.existing.jobId until that job has finished. If it was an apply that failed, follow the failure guidance above instead. Otherwise the token is usually stale by then, so plan again and show the new plan to the user.
+     * Another job is running for this series (busy), and nothing was started. data.existing names it. The description of the operation says what to do.
      */
     409: ErrorEnvelope;
     /**
@@ -1685,7 +1685,7 @@ export type scanSeriesErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Another job is running for this series (busy), and nothing was started. data.existing names it. Poll get_job with data.existing.jobId until that job has finished, then submit again. For a stage, read the series with get_series first: with replace, a stage overwrites what the other job staged, with its attrs and companions. Submit it again only if it still does what was meant. If the other job was an apply that failed, follow the failure guidance of apply_series_reconcile instead.
+     * Another job is running for this series (busy), and nothing was started. data.existing names it. The description of the operation says what to do.
      */
     409: ErrorEnvelope;
     /**
@@ -1727,7 +1727,7 @@ export type stageSeriesMediaErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Another job is running for this series (busy), and nothing was started. data.existing names it. Poll get_job with data.existing.jobId until that job has finished, then submit again. For a stage, read the series with get_series first: with replace, a stage overwrites what the other job staged, with its attrs and companions. Submit it again only if it still does what was meant. If the other job was an apply that failed, follow the failure guidance of apply_series_reconcile instead.
+     * Another job is running for this series (busy), and nothing was started. data.existing names it. The description of the operation says what to do.
      */
     409: ErrorEnvelope;
     /**
