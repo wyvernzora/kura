@@ -1,0 +1,47 @@
+post:
+  operationId: plan_series_reconcile
+  tags: [reconcile, agent]
+  description: |-
+    Plan the filesystem changes a series needs.
+
+    Compares staged intent against the current layout and returns a token
+    plus the moves it describes: media into place, replaced files into
+    trash, extras into their season folders. Nothing is executed.
+
+    Show the plan to the user before applying it. Then pass the token to
+    apply_series_reconcile. A response without a token means there is
+    nothing to do.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  responses:
+    "200":
+      description: The plan. Without a token there is nothing to apply.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/reconcile.yaml#/ReconcilePlan"
+    "400":
+      description: A malformed ref.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      description: >-
+        The library does not track this ref, or the source of a staged extra
+        no longer exists.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "409":
+      description: >-
+        Another operation holds the series (busy). Retry a few times. If it
+        stays busy, a crashed apply may have left its claim: stop retrying and
+        tell the operator, who runs `kura reconcile recover`.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

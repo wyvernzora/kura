@@ -28,6 +28,10 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY pkg ./pkg
 
+# Generate the OpenAPI document the binary embeds. GOOS and GOARCH stay unset
+# here: the generator runs on the build platform.
+RUN go generate ./internal/server/rest/openapi
+
 # CGO_ENABLED=0 forces a fully static binary so it runs identically on
 # musl (Alpine) and glibc hosts without shared-library shims.
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \

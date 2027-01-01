@@ -53,6 +53,7 @@ SeriesRef in the request body as `directory`.
 |--------|------|------|----------|---------|
 | GET    | `/healthz` | — | `{ok, version, libraryRoot, uptimeMs, startedAt}` | — |
 | GET    | `/api/library/v1` | — | Library summary | ETag |
+| GET    | `/api/library/v1/openapi.json` | — | OpenAPI contract, agent operations only | ETag |
 | GET    | `/api/library/v1/series` | — | Paginated `ListResult` | ETag, query: `status`, `airing`, `tags`, `cursor`, `limit` |
 | GET    | `/api/library/v1/series/{ref}` | — | `Show` (series + episodes) | ETag, query: `episodes`, `status`, `source`, `resolution` |
 | PATCH  | `/api/library/v1/series/{ref}/tags` | `{tags[]}` | `{ref, tags[]}` | — |
@@ -112,6 +113,24 @@ responses expose the stored tag set when non-empty.
 Handlers live under `internal/server/rest/handler_*.go`. The router
 and middleware chain (CORS, version header, recover) are in
 `internal/server/rest/router.go` and `middleware.go`.
+
+## OpenAPI contract
+
+`internal/server/rest/openapi/` holds the hand-written OpenAPI 3.0.3 contract.
+It is the authority for the routes it covers: listing and reading series, scan,
+reconcile plan and apply, and job status. `openapi.yaml` lists the URL paths,
+`paths/` has one file per path, and `schemas/` has the components by topic.
+Tests check handler responses against these sources.
+
+The served `openapi.json` holds only the operations with the tag `agent`. The
+service has more routes, and the full contract is not served. The tag limits what
+an agent discovers. It is not access control: every route stays reachable for any
+client that can reach the port.
+
+`make build` and the image build generate the served document in `generated/`,
+and the binary embeds it. It is not committed; `make gen-openapi` builds it alone.
+A binary built without it logs a warning at startup and answers the route with
+`503 server_not_ready`. Everything else works.
 
 ## Async jobs
 

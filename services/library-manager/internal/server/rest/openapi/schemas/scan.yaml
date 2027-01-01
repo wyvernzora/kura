@@ -1,0 +1,101 @@
+ScanRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    refresh:
+      type: boolean
+      default: false
+      description: Probe media again even when size and modification time are unchanged.
+    metadataOnly:
+      type: boolean
+      default: false
+      description: Skip the filesystem walk and refresh provider data only.
+    ordering:
+      type: string
+      description: >-
+        Episode ordering to pin the series to from now on: default,
+        official, dvd, absolute, alternate or regional. Omit it to keep the
+        current one.
+
+ScanResult:
+  type: object
+  description: Result of a scan job.
+  required: [synced, skipped, orphanSlots]
+  properties:
+    synced:
+      type: array
+      items:
+        type: object
+        required: [status, episode, source, path, companions]
+        properties:
+          status:
+            type: string
+            enum: [added, updated, unchanged, removed]
+          episode:
+            $ref: "series.yaml#/EpisodeRef"
+          source:
+            type: string
+          resolution:
+            type: string
+            description: Width and height in pixels, for example 1920x1080.
+          path:
+            type: string
+            description: series:<rel> selector.
+          companions:
+            type: array
+            description: series:<rel> selectors.
+            items:
+              type: string
+    skipped:
+      type: array
+      description: Files and directories the scan ignored.
+      items:
+        type: object
+        required: [path, code, reason]
+        properties:
+          path:
+            type: string
+            description: series:<rel> selector.
+          code:
+            type: string
+          reason:
+            type: string
+          source:
+            type: string
+          resolution:
+            type: string
+          sizeBytes:
+            type: integer
+            format: int64
+    orphanSlots:
+      type: array
+      nullable: true
+      description: >-
+        Episodes that the provider no longer lists but that have recorded
+        media. The file itself may be gone. null when there are none.
+      items:
+        $ref: "series.yaml#/EpisodeRef"
+
+ScanAllResult:
+  type: object
+  description: Result of a library-wide scan_all job.
+  required: [total, succeeded, failed]
+  properties:
+    total:
+      type: integer
+    succeeded:
+      type: integer
+    failed:
+      type: integer
+    failures:
+      type: array
+      items:
+        type: object
+        required: [directory, kind, message]
+        properties:
+          directory:
+            type: string
+          kind:
+            type: string
+          message:
+            type: string

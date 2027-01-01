@@ -1,0 +1,33 @@
+# Hand-written contract. One file per URL path in paths/, components by topic in
+# schemas/. The service serves only the operations tagged `agent`, as
+# openapi.json. The tag limits what an agent discovers. It is not access control.
+openapi: 3.0.3
+info:
+  title: Kura library manager
+  version: v1
+  description: |-
+    REST API of the Kura library manager, an anime library.
+
+    This document lists only the operations meant for agents. The service has
+    more routes.
+
+    A tracked series is addressed by its metadata ref, a provider:id string
+    such as tvdb:370070. Episodes are written as S01E0001: a season of at
+    least two digits and an episode of at least four.
+
+    File paths are scheme-tagged selectors unless a field says otherwise:
+    inbox:<rel> is a file under the download inbox, series:<rel> a file inside
+    the series directory, library:<rel> a path under the library root.
+paths:
+  /api/library/v1/series:
+    $ref: paths/series.yaml
+  /api/library/v1/series/{ref}:
+    $ref: paths/series_ref.yaml
+  /api/library/v1/series/{ref}/scan:
+    $ref: paths/series_ref_scan.yaml
+  /api/library/v1/series/{ref}/reconcile/plan:
+    $ref: paths/series_ref_reconcile_plan.yaml
+  /api/library/v1/series/{ref}/reconcile/apply:
+    $ref: paths/series_ref_reconcile_apply.yaml
+  /api/library/v1/jobs/{job}:
+    $ref: paths/jobs_job.yaml

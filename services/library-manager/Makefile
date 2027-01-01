@@ -28,9 +28,9 @@ GOLANGCI_LINT ?= $(shell if command -v golangci-lint >/dev/null 2>&1; then \
 DEVSERVER_IMAGE      ?= kura-devserver
 REST_DEV_PORT        ?= 8080
 
-.PHONY: build check check-gen fmt gen-ts install lint test vet devserver-build devserver-run
+.PHONY: build check check-gen fmt gen-openapi gen-ts install lint test vet devserver-build devserver-run
 
-build:
+build: gen-openapi
 	go build -trimpath -ldflags='$(GO_LDFLAGS)' -o bin/kura-library-manager ./cmd/kura-library-manager
 
 # gen-ts regenerates ../gateway/web/src/api/types.gen.ts from pkg/api.
@@ -40,6 +40,12 @@ build:
 gen-ts:
 	cd tools/tygo && go run .
 	cd ../gateway/web && pnpm exec biome check --write src/api/types.gen.ts >/dev/null
+
+# gen-openapi generates the OpenAPI document the service embeds from the YAML
+# contract. It is not committed. The generator runs on this host, so a target
+# platform set for the build must not reach it.
+gen-openapi:
+	GOOS= GOARCH= go generate ./internal/server/rest/openapi
 
 # check-gen regenerates and fails if the committed file drifted. Wired
 # into `check` so PRs that change response types without running gen-ts

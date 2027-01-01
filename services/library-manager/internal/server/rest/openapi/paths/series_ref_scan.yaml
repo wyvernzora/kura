@@ -1,0 +1,51 @@
+post:
+  operationId: scan_series
+  tags: [series, agent]
+  description: |-
+    Scan a series directory for episode media. Asynchronous.
+
+    Records recognized files against episode slots, refreshes changed facts,
+    and refreshes the metadata from the provider.
+
+    Returns a jobId. Poll get_job until state is no longer running, then
+    read the library state through get_series. If a scan of this series
+    with the same options is already running, its jobId is returned.
+
+    A job that failed with busy changed nothing: another operation holds the
+    series. If a new scan fails the same way, a crashed apply may have left its
+    claim: stop retrying and tell the operator, who runs
+    `kura reconcile recover`.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  requestBody:
+    required: false
+    description: Scan options. Omit the body for a plain scan.
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/scan.yaml#/ScanRequest"
+  responses:
+    "202":
+      $ref: "../schemas/jobs.yaml#/Accepted"
+    "400":
+      description: >-
+        A malformed ref or request body. Options that are cut off or followed by
+        other data are malformed.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      description: >-
+        Another job is running for this series (busy), and nothing was started.
+        data.existing names it. Poll get_job with data.existing.jobId until that
+        job has finished, then submit again. If it was an apply that failed,
+        follow the failure guidance of apply_series_reconcile instead.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

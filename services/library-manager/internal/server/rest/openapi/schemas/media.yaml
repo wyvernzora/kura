@@ -1,0 +1,54 @@
+Media:
+  type: object
+  required: [source, sizeBytes, file, companions]
+  properties:
+    source:
+      type: string
+      example: WebRip
+    resolution:
+      type: string
+      description: Resolution label, for example 1080p.
+    dimensions:
+      type: string
+      description: Width and height in pixels, for example 1920x1080.
+    codec:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time
+    file:
+      type: string
+      description: series:<rel> or inbox:<rel> selector.
+    companions:
+      type: array
+      description: Files that belong to the media, such as subtitles.
+      items:
+        $ref: "#/Companion"
+    attrs:
+      type: object
+      description: Free-form values recorded when the media was staged.
+      additionalProperties:
+        type: string
+
+Companion:
+  type: object
+  required: [path, sizeBytes, modifiedAt]
+  properties:
+    path:
+      type: string
+      description: series:<rel> or inbox:<rel> selector.
+    role:
+      type: string
+    language:
+      type: string
+    label:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time

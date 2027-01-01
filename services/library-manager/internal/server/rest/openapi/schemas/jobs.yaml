@@ -1,0 +1,110 @@
+JobId:
+  description: The jobId of the response body.
+  schema:
+    type: string
+
+Accepted:
+  description: The job to poll with get_job.
+  headers:
+    X-Kura-Job-Id:
+      $ref: "#/JobId"
+  content:
+    application/json:
+      schema:
+        $ref: "#/JobAccepted"
+
+JobAccepted:
+  type: object
+  required: [jobId, kind, statusUrl, streamUrl, submittedAt]
+  properties:
+    jobId:
+      type: string
+      description: Pass it to get_job.
+    kind:
+      $ref: "#/JobKind"
+    statusUrl:
+      type: string
+      description: Path to poll.
+    streamUrl:
+      type: string
+      description: Path that streams progress as server-sent events.
+    submittedAt:
+      type: string
+      format: date-time
+
+JobKind:
+  type: string
+  enum: [scan, scan_all, stage, reconcile_apply, reindex]
+
+Job:
+  type: object
+  required: [jobId, kind, state, startedAt]
+  properties:
+    jobId:
+      type: string
+    kind:
+      $ref: "#/JobKind"
+    ref:
+      type: string
+      description: Metadata ref of the series. Absent for library-wide jobs.
+    state:
+      type: string
+      enum: [running, succeeded, failed]
+    startedAt:
+      type: string
+      format: date-time
+    endedAt:
+      type: string
+      format: date-time
+      description: Present once the job has finished.
+    progress:
+      type: object
+      description: The latest progress report.
+      required: [phase, status, current, total]
+      properties:
+        phase:
+          type: string
+        status:
+          type: string
+          enum: [start, update, success, failure]
+        message:
+          type: string
+        current:
+          type: integer
+        total:
+          type: integer
+          description: -1 when unknown.
+    result:
+      description: Outcome of a succeeded job. Its shape depends on kind.
+      anyOf:
+        - $ref: "scan.yaml#/ScanResult"
+        - $ref: "scan.yaml#/ScanAllResult"
+        - $ref: "stage.yaml#/StageResult"
+        - $ref: "reconcile.yaml#/ApplyResult"
+        - $ref: "#/ReindexResult"
+    error:
+      type: object
+      description: >-
+        Why the job failed. Unlike the error envelope it has no category.
+      required: [kind, message]
+      properties:
+        kind:
+          type: string
+          description: >-
+            Stable error code, for example stale_snapshot, plan_applied,
+            not_found, busy, apply_step_failed or internal.
+        message:
+          type: string
+        data:
+          type: object
+          description: Details that depend on kind.
+          additionalProperties: true
+
+ReindexResult:
+  type: object
+  description: Result of a library-wide reindex job.
+  required: [items]
+  properties:
+    items:
+      type: integer
+      description: Number of rows in the rebuilt index.
