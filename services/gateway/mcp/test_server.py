@@ -3,7 +3,9 @@
 import asyncio
 import json
 import socket
+import sys
 import threading
+import time
 from contextlib import asynccontextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -56,6 +58,8 @@ class Origin(BaseHTTPRequestHandler):
         status, body = self.server.answers.get(self.path, (502, {"kind": "backend_unavailable", "message": "down"}))
         if status is None:
             return
+        if callable(body):
+            body = body()
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(raw)))
@@ -84,18 +88,24 @@ def origin(monkeypatch):
         http.shutdown()
 
 
-@asynccontextmanager
-async def serving(origin):
-    """Yields the address of the server, which need not answer yet."""
+def configure(origin):
+    """Returns a configuration for the server and the address that it will have."""
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
     config = {"name": "shop", "port": port, "path": "/tools"}
     config["origin"] = f"http://127.0.0.1:{origin.server_port}"
     config["contracts"] = {"shop": "/shop.json", "stock": "/stock.json"}
+    return config, f"http://127.0.0.1:{port}/tools"
+
+
+@asynccontextmanager
+async def serving(origin):
+    """Yields the address of the server, which need not answer yet."""
+    config, url = configure(origin)
     task = asyncio.create_task(server.serve(config))
     try:
-        yield f"http://127.0.0.1:{port}/tools"
+        yield url
     finally:
         task.cancel()
         with suppress(asyncio.CancelledError):
@@ -290,3 +300,27 @@ async def test_logs_one_line_for_each_call_without_its_content(origin, call, cap
     assert all(
         line["duration_ms"] >= 0 and "secret" not in str(line | {"tool": ""}) for line in lines if "tool" in line
     )
+
+
+async def test_finishes_a_running_call_before_it_stops(origin):
+    config, url = configure(origin)
+    code = "import asyncio, json, sys, server; asyncio.run(server.serve(json.loads(sys.argv[1])))"
+    process = await asyncio.create_subprocess_exec(sys.executable, "-c", code, json.dumps(config))
+
+    def stop_and_answer():
+        process.terminate()
+        time.sleep(3)  # longer than the 2 seconds that FastMCP allows by default
+        return {"ok": True}
+
+    origin.answers["/stock"] = 200, stop_and_answer
+    try:
+        await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_stock"})
+        # Only clients with the older handshake get their answer as a stream of sse_starlette.
+        async with Client(url, mode="legacy") as client:
+            await client.list_tools()  # the client would otherwise ask for them after the call
+            assert (await client.call_tool_mcp("get_stock", {})).structured_content == {"ok": True}
+        await asyncio.wait_for(process.wait(), 10)
+    finally:
+        with suppress(ProcessLookupError):  # it has ended
+            process.kill()
+        await process.wait()
