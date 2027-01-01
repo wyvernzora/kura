@@ -6,9 +6,16 @@ get:
 
     Poll this after scan_series, stage_series_media or apply_series_reconcile
     until state is succeeded or failed. A succeeded job carries its result, a failed job
-    its error. A job that a server restart interrupted is reported as
-    failed. Jobs are kept for a limited time; the library state itself is
-    available through get_series.
+    its error. A succeeded stage_series_media can still have skipped files,
+    and only the result lists them. A job that a server restart interrupted
+    is reported as failed. Jobs are kept for a limited time; the library
+    state itself is available through get_series.
+
+    Some clients leave the result out when it is too large. The state still
+    holds then, but skipped files may be hidden. Read the whole job over REST
+    at the statusUrl that the start of the job returned, if you can.
+    Otherwise stop and report. Do not start the job again, stage again or
+    apply a plan on the strength of such an answer.
   parameters:
     - $ref: "../schemas/jobs.yaml#/JobParameter"
   responses:

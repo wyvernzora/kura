@@ -48,6 +48,10 @@ func TestGenerate_AgentOperations(t *testing.T) {
 			t.Errorf("the document for agents contains %q", withheld)
 		}
 	}
+	// Where a caller finds the skipped files when its client cut the result.
+	if description := operations(doc)["get_job"].Description; !strings.Contains(description, "statusUrl") {
+		t.Errorf("get_job does not say where the whole job is: %s", description)
+	}
 }
 
 // The rules the clients that turn operations into tools depend on.
