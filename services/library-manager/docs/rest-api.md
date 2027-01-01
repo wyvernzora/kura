@@ -91,6 +91,10 @@ RFC 3339 format) alongside the folded `resolution` label.
 `AIRING_SEASON` uses the same airing/tail window as list `isAiring` and
 composes with `status`, `source`, and `resolution`.
 
+The list `status` filter and the show `status`, `source`, and `resolution`
+filters accept comma-separated values, repeated parameters, or both. Segments
+are matched verbatim: spaces are not trimmed and empty segments are not dropped.
+
 Series tags are opaque workflow markers matching
 `[a-z0-9][a-z0-9:_-]{0,63}`. Input is normalized to lowercase before
 validation. `PATCH .../tags` applies plain expressions as additions and
