@@ -22,9 +22,12 @@ from jsonschema import Draft202012Validator
 from jsonschema.validators import extend
 from mcp_types import ToolAnnotations
 from pydantic_core import to_json
+from sse_starlette.sse import AppStatus
 
 # This logger reports failed calls with a traceback. This module logs them itself.
 logging.getLogger("fastmcp.server.server").setLevel(logging.CRITICAL)
+# The stream of a running call would otherwise end at once on SIGTERM.
+AppStatus.disable_automatic_graceful_drain()
 
 RETRY_SECONDS = 5
 REFRESH_SECONDS = 30
@@ -149,7 +152,7 @@ async def serve(config):
         port=config["port"],
         path=config["path"],
         stateless_http=True,
-        uvicorn_config={"log_level": "warning", "access_log": False},
+        uvicorn_config={"log_level": "warning", "access_log": False, "timeout_graceful_shutdown": 10},
     )
     refreshing.cancel()
 
