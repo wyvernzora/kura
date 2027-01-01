@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
@@ -196,10 +197,12 @@ func TestResolveSurfacesCandidatePosters(t *testing.T) {
 }
 
 // lookupSource finds ids in search order without genres. The detail fetch of
-// an id fails with its entry in errs, or else supplies genres.
+// an id takes its entry in delays, unless its context ends first. Then it
+// fails with its entry in errs, or else supplies genres.
 type lookupSource struct {
 	ids          []string
 	errs         map[string]error
+	delays       map[string]time.Duration
 	summaryCalls atomic.Int32
 }
 
@@ -222,6 +225,11 @@ func (*lookupSource) GetSeries(_ context.Context, id, _ string) (provider.Series
 
 func (s *lookupSource) GetSeriesSummary(ctx context.Context, id string) (provider.SeriesSummary, error) {
 	s.summaryCalls.Add(1)
+	select {
+	case <-time.After(s.delays[id]):
+	case <-ctx.Done():
+		return provider.SeriesSummary{}, ctx.Err()
+	}
 	if err := s.errs[id]; err != nil {
 		return provider.SeriesSummary{}, fmt.Errorf("lookup %s: %w", id, err)
 	}
@@ -334,5 +342,64 @@ func TestResolveKeepsCandidatesWhenCancelledDuringLookup(t *testing.T) {
 	}
 	if got := source.returned.Load(); got != 2 {
 		t.Errorf("finished lookups = %d, want 2", got)
+	}
+}
+
+// TestResolveBoundsLookupPhase runs in virtual time. A stalled lookup takes
+// 30 s, as long as the default TVDB HTTP client allows.
+func TestResolveBoundsLookupPhase(t *testing.T) {
+	const stall = 30 * time.Second
+	mixed := &lookupSource{
+		ids:    []string{"live", "failed", "deleted"},
+		errs:   map[string]error{"failed": provider.ErrUnavailable, "deleted": provider.ErrNotFound},
+		delays: map[string]time.Duration{"deleted": time.Second},
+	}
+	mixedWant := []string{"tvdb:live [Anime]", "tvdb:failed []"}
+	// More than one batch of workers, in descending order.
+	for i := 30; i > 20; i-- {
+		id := fmt.Sprintf("stalled%d", i)
+		mixed.ids = append(mixed.ids, id)
+		mixed.delays[id] = stall
+		mixedWant = append(mixedWant, "tvdb:"+id+" []")
+	}
+	lone := func() *lookupSource {
+		return &lookupSource{ids: []string{"1"}, delays: map[string]time.Duration{"1": stall}}
+	}
+
+	for _, tc := range []struct {
+		name          string
+		source        *lookupSource
+		callerTimeout time.Duration
+		want          []string
+		wantElapsed   time.Duration
+	}{
+		{"lone stalled", lone(), time.Minute, []string{"tvdb:1 []"}, 10 * time.Second},
+		{"shorter caller deadline", lone(), 3 * time.Second, []string{"tvdb:1 []"}, 3 * time.Second},
+		{"mixed", mixed, time.Minute, mixedWant, 10 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				deps := workflow.Deps{
+					Provider: workflow.NewProviderFactory(func() (provider.Source, error) { return tc.source, nil }),
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), tc.callerTimeout)
+				defer cancel()
+				start := time.Now()
+				out, err := workflow.Resolve(ctx, deps, workflow.ResolveInput{Terms: []string{"query"}})
+				if err != nil {
+					t.Fatalf("Resolve: %v", err)
+				}
+				if elapsed := time.Since(start); elapsed != tc.wantElapsed {
+					t.Errorf("elapsed = %s, want %s", elapsed, tc.wantElapsed)
+				}
+				var got []string
+				for _, c := range out.Candidates {
+					got = append(got, fmt.Sprintf("%s %v", c.Ref, c.Genres))
+				}
+				if !slices.Equal(got, tc.want) {
+					t.Errorf("candidates = %v, want %v", got, tc.want)
+				}
+			})
+		})
 	}
 }

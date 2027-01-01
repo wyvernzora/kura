@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -111,20 +112,27 @@ func candidateFrom(r resolve.Result, genres []string, poster provider.Artwork) a
 	}
 }
 
+// lookupBudget bounds all detail lookups of one Resolve together. It is a
+// policy choice that leaves room below the gateway's 30 s request limit, not
+// a measured latency.
+const lookupBudget = 10 * time.Second
+
 // enrichCandidates pulls per-candidate genres and poster art in parallel
 // via source.GetSeriesSummary — one upstream request per candidate, not
 // the full episode spine. ErrNotFound marks the candidate as missing. Any
-// other failure falls back to no enrichment (best-effort, never breaks
-// the resolve).
+// other failure, and a lookup that lookupBudget cuts off, falls back to no
+// enrichment (best-effort, never breaks the resolve).
 func enrichCandidates(ctx context.Context, source provider.Source, results []resolve.Result) map[string]enrichment {
 	out := make(map[string]enrichment, len(results))
 	var mu sync.Mutex
-	g, gctx := errgroup.WithContext(ctx)
+	ctx, cancel := context.WithTimeout(ctx, lookupBudget)
+	defer cancel()
+	var g errgroup.Group
 	g.SetLimit(8)
 	for _, r := range results {
 		ref := r.Summary.MetadataRef
 		g.Go(func() error {
-			summary, err := source.GetSeriesSummary(gctx, ref.ID())
+			summary, err := source.GetSeriesSummary(ctx, ref.ID())
 			missing := errors.Is(err, provider.ErrNotFound)
 			if err != nil && !missing {
 				return nil
