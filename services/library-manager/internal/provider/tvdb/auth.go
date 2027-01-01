@@ -2,6 +2,7 @@ package tvdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -35,6 +36,10 @@ func (c *client) token(ctx context.Context) (string, error) {
 	var out loginResponse
 	err := c.doJSON(ctx, http.MethodPost, "/login", nil, loginRequest{APIKey: c.apiKey}, &out, false)
 	if err != nil {
+		if errors.Is(err, provider.ErrNotFound) {
+			// ErrNotFound would tell the caller that its series is gone.
+			return "", fmt.Errorf("%w: login: %v", provider.ErrUnavailable, err)
+		}
 		return "", err
 	}
 	if out.Data.Token == "" {

@@ -337,3 +337,35 @@ func TestGetSeriesSummaryReportsOnlyA404AsNotFound(t *testing.T) {
 		})
 	}
 }
+
+// TestGetSeriesSummaryReportsLogin404AsUnavailable covers a token refresh
+// that answers 404: it says nothing about the series.
+func TestGetSeriesSummaryReportsLogin404AsUnavailable(t *testing.T) {
+	logins := 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("/login", func(w http.ResponseWriter, _ *http.Request) {
+		logins++
+		if logins > 1 {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"token": "token"}})
+	})
+	mux.HandleFunc("/series/1/extended", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	server := newLocalHTTPServer(t, mux)
+	defer server.Close()
+
+	p, err := New("test-key", Options{BaseURL: server.URL, HTTPClient: server.Client()})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	_, err = p.GetSeriesSummary(context.Background(), "1")
+	if logins != 2 {
+		t.Fatalf("logins = %d, want 2", logins)
+	}
+	if !errors.Is(err, provider.ErrUnavailable) || errors.Is(err, provider.ErrNotFound) {
+		t.Fatalf("error = %v, want only ErrUnavailable", err)
+	}
+}
