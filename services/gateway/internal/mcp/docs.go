@@ -114,7 +114,9 @@ Staging records intent; nothing moves on disk until a reconcile is planned and
 applied. Media paths are inbox: or series: selectors exactly as returned by
 list_inbox or get_series.
 
-Returns a jobId. Poll get_job, then plan a reconcile to see what would move.` + docBusy + `call again.`
+Returns a jobId. Poll get_job, then plan a reconcile to see what would move.` + docBusy + `read the series with
+get_series. Stage again only if that still does what was meant: it can replace
+what the other job staged.`
 
 const docResetStaging = `Drop staged records from a series.
 
