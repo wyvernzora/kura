@@ -65,11 +65,9 @@ func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req scanRequest
-	if r.ContentLength > 0 {
-		if err := decodeJSON(r.Body, &req); err != nil {
-			writeError(w, err)
-			return
-		}
+	if err := decodeOptionalJSON(r.Body, &req); err != nil {
+		writeError(w, err)
+		return
 	}
 	job := workflow.Scan(r.Context(), s.deps.Workflow, workflow.ScanInput{
 		Ref:          ref,

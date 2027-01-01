@@ -33,11 +33,9 @@ func (s *Server) handleReconcileRecover(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var req recoverRequest
-	if r.ContentLength > 0 {
-		if err := decodeJSON(r.Body, &req); err != nil {
-			writeError(w, err)
-			return
-		}
+	if err := decodeOptionalJSON(r.Body, &req); err != nil {
+		writeError(w, err)
+		return
 	}
 	result, werr := workflow.RecoverReconcile(r.Context(), s.deps.Workflow, reconcile.RecoverInput{
 		Ref:   ref,

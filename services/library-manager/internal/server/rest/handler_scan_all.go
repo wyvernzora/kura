@@ -24,11 +24,9 @@ type scanAllRequest struct {
 // does not make it different.
 func (s *Server) handleScanAll(w http.ResponseWriter, r *http.Request) {
 	var req scanAllRequest
-	if r.ContentLength > 0 {
-		if err := decodeJSON(r.Body, &req); err != nil {
-			writeError(w, err)
-			return
-		}
+	if err := decodeOptionalJSON(r.Body, &req); err != nil {
+		writeError(w, err)
+		return
 	}
 	job := workflow.ScanAll(r.Context(), s.deps.Workflow, workflow.ScanAllInput{
 		Refresh:      req.Refresh,

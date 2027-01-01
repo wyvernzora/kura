@@ -63,7 +63,7 @@ SeriesRef in the request body as `directory`.
 | POST   | `/api/library/v1/series/{ref}/stage` | `{episodes[{episode, media, source?, companions?, replace?, attrs?}], trash[], extras[]}` | `202 Job` | async |
 | POST   | `/api/library/v1/series/{ref}/reconcile/plan` | — | `{token, changes[], trashItems[], extras[]}` | — |
 | POST   | `/api/library/v1/series/{ref}/reconcile/apply` | `{token}` | `202 Job` | async |
-| POST   | `/api/library/v1/series/{ref}/reconcile/recover` | — | — | — |
+| POST   | `/api/library/v1/series/{ref}/reconcile/recover` | `{force?}` | `{directory, cleared, priorHolder?}` | — |
 | POST   | `/api/library/v1/series/resolve` | `{terms[]}` | Resolve candidates | — |
 | GET    | `/api/library/v1/series/{ref}/trash` | — | Trash listing | ETag |
 | GET    | `/api/library/v1/trash` | — | Trash across every indexed series | ETag |
@@ -75,6 +75,10 @@ SeriesRef in the request body as `directory`.
 | GET    | `/api/library/v1/inbox` | — | Inbox listing | ETag |
 | GET    | `/api/library/v1/jobs/{job}` | — | Job status | — |
 | GET    | `/api/library/v1/jobs/{job}/stream` | — | Server-Sent Events | 30 min max, 250 ms poll interval |
+
+The body of both `scan` routes and of `reconcile/recover` is optional. An
+empty body means no options; a body without a `Content-Length` (chunked) is
+read like any other. Data after the options, or a cut-off body, answers 400.
 
 Episode stage entries accept optional `attrs`, a flat string map stored on
 the staged media record. `GET /api/library/v1/series/{ref}` returns `attrs` on active
