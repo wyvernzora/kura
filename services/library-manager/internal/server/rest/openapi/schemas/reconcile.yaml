@@ -228,3 +228,38 @@ ApplyResult:
           type: string
         ErrMessage:
           type: string
+
+RecoverRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    force:
+      type: boolean
+      default: false
+      description: Clear the claim even if its holder may still be at work.
+
+RecoverReconcile:
+  type: object
+  required: [directory, cleared]
+  properties:
+    directory:
+      type: string
+    cleared:
+      type: boolean
+      description: False when the series had no claim.
+    priorHolder:
+      type: object
+      description: The process that held the claim.
+      required: [op, pid, host, started]
+      properties:
+        op:
+          type: string
+        token:
+          type: string
+        pid:
+          type: integer
+        host:
+          type: string
+        started:
+          type: string
+          format: date-time

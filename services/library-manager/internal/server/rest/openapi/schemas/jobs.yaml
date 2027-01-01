@@ -26,6 +26,29 @@ JobNotFound:
       schema:
         $ref: "errors.yaml#/Error"
 
+SeriesJobRunning:
+  description: >-
+    Another job is running for this series (busy), and nothing was started.
+    data.existing names it. Poll get_job with data.existing.jobId until that job
+    has finished, then submit again. For a stage, read the series with get_series
+    first: with replace, a stage overwrites what the other job staged, with its
+    attrs and companions. Submit it again only if it still does what was meant.
+    If the other job was an apply that failed, follow the failure guidance of
+    apply_series_reconcile instead.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
+LibraryJobRunning:
+  description: >-
+    Another library-wide job is running (busy), and nothing was started.
+    data.existing names it.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
 Accepted:
   description: The job to poll with get_job.
   headers:

@@ -330,6 +330,7 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 	}
 	c.call(t, srv, "scan_series", http.StatusConflict, showPath+"/scan", `{"refresh":true}`)
 	c.call(t, srv, "apply_series_reconcile", http.StatusConflict, showPath+"/reconcile/apply", `{"token":"abc"}`)
+	c.call(t, srv, "stage_series_media", http.StatusConflict, showPath+"/stage", `{"trash":[{"path":"series:a"}]}`)
 	close(source.gate)
 	scanned := c.await(t, srv, scan, "succeeded")
 	result := scanned["result"].(map[string]any)
@@ -345,9 +346,12 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 	}
 	// TestSubmissionAgainstRunningJob notices a scan option that the handler
 	// ignores, but not two that it swaps.
-	quick := c.await(t, srv, c.call(t, srv, "scan_series", http.StatusAccepted, showPath+"/scan", `{"metadataOnly":true}`), "succeeded")
+	quick := c.await(t, srv, c.call(t, srv, "scan_series", http.StatusAccepted, showPath+"/scan", `{"metadataOnly":true,"ordering":"dvd"}`), "succeeded")
 	if synced := quick["result"].(map[string]any)["synced"].([]any); len(synced) != 0 {
 		t.Errorf("metadataOnly scan = %v, want no files", synced)
+	}
+	if title := c.call(t, srv, "get_series", http.StatusOK, showPath, "")["preferredTitle"]; title != "Showdvd" {
+		t.Errorf("title after a scan with ordering dvd = %v, want Showdvd", title)
 	}
 
 	// Without staged intent or misplaced files there is nothing to plan.
@@ -357,22 +361,36 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 	}
 
 	// Staged intent on every axis, then a plan with real changes.
-	stage := serve(srv, http.MethodPost, showPath+"/stage", `{
+	const batch = `{
 		"episodes": [
 			{"episode": "S01E01", "media": "inbox:e1.mkv", "source": "BluRay", "replace": true},
-			{"episode": "S01E02", "media": "inbox:e2.mkv", "source": "WebRip", "companions": ["inbox:e2.ass"], "attrs": {"origin": "indexer"}}
+			{"episode": "S01E0002", "media": "inbox:e2.mkv", "source": "WebRip", "companions": ["inbox:e2.ass"], "attrs": {"origin": "indexer"}}
 		],
 		"trash": [{"path": "series:Season 1/loser.mkv"}],
 		"extras": [{"season": 1, "source": "inbox:extras", "prefix": "bonus"}, {"season": 1, "source": "inbox:menu.mkv"}]
-	}`)
-	var ack map[string]any
-	if err := json.Unmarshal(stage.Body.Bytes(), &ack); err != nil {
-		t.Fatal(err)
+	}`
+	stage := func() map[string]any {
+		t.Helper()
+		staged := c.await(t, srv, c.call(t, srv, "stage_series_media", http.StatusAccepted, showPath+"/stage", batch), "succeeded")["result"].(map[string]any)
+		if len(staged["episodes"].([]any)) != 2 || len(staged["trash"].([]any)) != 1 || len(staged["extras"].([]any)) != 2 {
+			t.Fatalf("stage result = %v", staged)
+		}
+		return staged
 	}
-	staged := c.await(t, srv, ack, "succeeded")["result"].(map[string]any)
-	if len(staged["episodes"].([]any)) != 2 || len(staged["trash"].([]any)) != 1 || len(staged["extras"].([]any)) != 2 {
-		t.Fatalf("stage result = %v", staged)
-	}
+	staged := stage()
+	trashID, extraID := staged["trash"].([]any)[0].(map[string]any)["id"], staged["extras"].([]any)[0].(map[string]any)["id"]
+	const reset = showPath + "/reset"
+	c.checkExchanges(t, srv, []exchange{
+		{"reset_series_staging", 400, reset, `{"episode":"S01E02"}`, "S01E02"},
+		{"reset_series_staging", 400, reset, `{"trashIds":["x"]}`, "trashIds"},
+		{"reset_series_staging", 400, reset, `{"extraIds":["x"]}`, "extraIds"},
+		{"reset_series_staging", 200, reset, `{"episode":"S01E0002"}`, `{"record":{"attrs":{"origin":"indexer"},"codec":"AVC","companions":[{`},
+		{"reset_series_staging", 422, reset, `{"episode":"S01E0002"}`, "no_staged"},
+		{"reset_series_staging", 200, reset, fmt.Sprintf(`{"trashIds":[%q]}`, trashID), fmt.Sprintf(`{"trashRemoved":[%q]}`, trashID)},
+		{"reset_series_staging", 200, reset, fmt.Sprintf(`{"extraIds":[%q]}`, extraID), fmt.Sprintf(`{"extraRemoved":[%q]}`, extraID)},
+		{"reset_series_staging", 200, reset, `{"all":true}`, `"records":[{"episode":"S01E0001"`},
+	})
+	stage()
 	show := c.call(t, srv, "get_series", http.StatusOK, showPath, "")
 	for _, field := range []string{"stagedTrash", "stagedExtras", "artwork", "tags", "seasons"} {
 		if show[field] == nil {
@@ -415,13 +433,17 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 	// Library-wide jobs, with a directory that cannot be read as a series.
 	library := srv.deps.Workflow.LibRoot
 	writeInboxFile(t, library, "Broken/.kura/series.json")
-	for path, kind := range map[string]string{"/api/library/v1/reindex": "reindex", "/api/library/v1/scan": "scan_all"} {
-		if err := json.Unmarshal(serve(srv, http.MethodPost, path, "").Body.Bytes(), &ack); err != nil {
-			t.Fatal(err)
-		}
-		if job := c.await(t, srv, ack, "succeeded"); job["kind"] != kind {
-			t.Errorf("job kind = %v, want %s", job["kind"], kind)
-		}
+	source.gate = make(chan struct{})
+	scanAll := c.call(t, srv, "scan_library", http.StatusAccepted, "/api/library/v1/scan", `{"concurrency":1}`)
+	c.call(t, srv, "scan_library", http.StatusConflict, "/api/library/v1/scan", `{"refresh":true}`)
+	c.call(t, srv, "reindex_library", http.StatusConflict, "/api/library/v1/reindex", "")
+	close(source.gate)
+	if job := c.await(t, srv, scanAll, "succeeded"); job["kind"] != "scan_all" {
+		t.Errorf("job kind = %v, want scan_all", job["kind"])
+	}
+	reindex := c.call(t, srv, "reindex_library", http.StatusAccepted, "/api/library/v1/reindex", "")
+	if job := c.await(t, srv, reindex, "succeeded"); job["kind"] != "reindex" {
+		t.Errorf("job kind = %v, want reindex", job["kind"])
 	}
 
 	// The stream replays how a job ended, after its last progress.
@@ -439,13 +461,15 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 	checkListContract(t, c, srv)
 	checkShowContract(t, c, srv)
 	checkInboxContract(t, c, srv)
-	checkExchanges(t, c, srv)
+	checkSeriesExchanges(t, c, srv)
+	checkTrashContract(t, c, srv)
 	checkErrorContract(t, c, srv)
 	checkServerFailures(t, c, srv)
 	checkNotReady(t, c)
 
 	// No route can be made to return these through its public inputs.
-	c.checkCoverage(t, "apply_series_reconcile 500", "list_series 500", "scan_series 500")
+	c.checkCoverage(t, "apply_series_reconcile 500", "list_series 500",
+		"reindex_library 500", "scan_library 500", "scan_series 500", "stage_series_media 500")
 }
 
 func checkListContract(t *testing.T, c *contract, srv *Server) {
@@ -527,17 +551,32 @@ func checkInboxContract(t *testing.T, c *contract, srv *Server) {
 	c.checkNotModified(t, srv, "list_inbox", "/api/library/v1/inbox")
 }
 
-// checkExchanges sends one request after the other. Each answer has to contain
-// want.
-func checkExchanges(t *testing.T, c *contract, srv *Server) {
+// exchange is one request and a part of the answer it has to get.
+type exchange struct {
+	id           string
+	status       int
+	target, body string
+	want         string
+}
+
+// checkExchanges sends one request after the other.
+func (c *contract) checkExchanges(t *testing.T, srv *Server, exchanges []exchange) {
+	t.Helper()
+	for _, exchange := range exchanges {
+		got, err := json.Marshal(c.call(t, srv, exchange.id, exchange.status, exchange.target, exchange.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), exchange.want) {
+			t.Errorf("%s %s %s = %s, want %s", exchange.id, exchange.target, exchange.body, got, exchange.want)
+		}
+	}
+}
+
+func checkSeriesExchanges(t *testing.T, c *contract, srv *Server) {
 	t.Helper()
 	const library, list, inbox = "/api/library/v1", "/api/library/v1/series", "/api/library/v1/inbox"
-	for _, exchange := range []struct {
-		id           string
-		status       int
-		target, body string
-		want         string
-	}{
+	c.checkExchanges(t, srv, []exchange{
 		{"get_library", 200, library, "", fmt.Sprintf(`"libraryRoot":%q,"seriesCount":3`, srv.deps.Workflow.LibRoot)},
 
 		{"list_inbox", 200, inbox, "", `"inbox:pack"`},
@@ -576,25 +615,65 @@ func checkExchanges(t *testing.T, c *contract, srv *Server) {
 		{"update_series_tags", 200, showPath + "/tags", `{"tags":["Priority:Low","!priority:HIGH"]}`, `{"ref":"tvdb:1","tags":["priority:low"]}`},
 		{"update_series_tags", 400, showPath + "/tags", `{"add":["a"]}`, ""},
 		{"update_series_tags", 422, showPath + "/tags", `{"tags":["not valid"]}`, "invalid_tag"},
-	} {
-		got, err := json.Marshal(c.call(t, srv, exchange.id, exchange.status, exchange.target, exchange.body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(string(got), exchange.want) {
-			t.Errorf("%s %s = %s, want %s", exchange.id, exchange.body, got, exchange.want)
+
+		{"stage_series_media", 400, showPath + "/stage", `{}`, "at least one"},
+		{"stage_series_media", 400, showPath + "/stage", `{"episodes":[{"episode":"oops","media":"inbox:a"}]}`, "episode"},
+		{"recover_series_reconcile", 200, showPath + "/reconcile/recover", "", `{"cleared":false,"directory":"Show"}`},
+		{"scan_library", 400, library + "/scan", `{"refresh":1}`, ""},
+	})
+}
+
+// checkTrashContract starts with the two entries the apply made.
+func checkTrashContract(t *testing.T, c *contract, srv *Server) {
+	t.Helper()
+	const all, one = "/api/library/v1/trash", showPath + "/trash"
+	c.checkNotModified(t, srv, "list_trash", all)
+	c.checkNotModified(t, srv, "list_series_trash", one)
+	var loser string
+	for _, entry := range c.call(t, srv, "list_series_trash", http.StatusOK, one, "")["series"].([]any)[0].(map[string]any)["entries"].([]any) {
+		if entry := entry.(map[string]any); entry["mediaPath"] == "series:Season 1/loser.mkv" {
+			loser = entry["id"].(string)
 		}
 	}
+	c.checkExchanges(t, srv, []exchange{
+		{"list_trash", 200, all, "", `"totalEntries":2`},
+		{"list_trash", 200, all + "?olderThan=1h", "", `"totalEntries":0`},
+		{"list_trash", 400, all + "?olderThan=banana", "", "olderThan"},
+		{"list_series_trash", 200, one + "?olderThan=1h", "", `"totalEntries":0`},
+		{"list_series_trash", 400, one + "?olderThan=-1h", "", "olderThan"},
+		{"empty_trash", 200, all + "?olderThan=1h", "", `"totalEntries":0`},
+		{"empty_trash", 400, all + "?olderThan=banana", "", "olderThan"},
+		{"empty_series_trash", 200, one + "?olderThan=1h", "", `"totalEntries":0`},
+		{"empty_series_trash", 400, one + "?olderThan=banana", "", "olderThan"},
+		{"restore_series_trash", 400, one + "/bogus/restore", "", "ulid"},
+		{"restore_series_trash", 200, one + "/" + loser + "/restore", "", `{"episode":"S00E0000","restored":["series:Season 1/loser.mkv"]}`},
+		{"restore_series_trash", 404, one + "/" + loser + "/restore", "", ""},
+		{"empty_series_trash", 200, one, "", `"totalEntries":1`},
+	})
+
+	writeInboxFile(t, srv.deps.Workflow.LibRoot, "Show/.kura/trash/"+loser+"/meta.json")
+	c.checkExchanges(t, srv, []exchange{
+		{"list_trash", 500, all, "", ""},
+		{"list_series_trash", 500, one, "", ""},
+		{"empty_series_trash", 500, one, "", ""},
+		{"empty_trash", 200, all, "", `"directory":"Show","error"`},
+	})
 }
 
 func checkErrorContract(t *testing.T, c *contract, srv *Server) {
 	t.Helper()
 	for id, route := range map[string]struct{ suffix, body string }{
-		"get_series":             {"", ""},
-		"scan_series":            {"/scan", ""},
-		"plan_series_reconcile":  {"/reconcile/plan", ""},
-		"apply_series_reconcile": {"/reconcile/apply", `{"token":"abc"}`},
-		"update_series_tags":     {"/tags", `{"tags":["a"]}`},
+		"get_series":               {"", ""},
+		"scan_series":              {"/scan", ""},
+		"plan_series_reconcile":    {"/reconcile/plan", ""},
+		"apply_series_reconcile":   {"/reconcile/apply", `{"token":"abc"}`},
+		"update_series_tags":       {"/tags", `{"tags":["a"]}`},
+		"stage_series_media":       {"/stage", `{"trash":[{"path":"series:a"}]}`},
+		"reset_series_staging":     {"/reset", `{"all":true}`},
+		"recover_series_reconcile": {"/reconcile/recover", ""},
+		"list_series_trash":        {"/trash", ""},
+		"empty_series_trash":       {"/trash", ""},
+		"restore_series_trash":     {"/trash/01ARZ3NDEKTSV4RRFFQ69G5FAV/restore", ""},
 	} {
 		c.call(t, srv, id, http.StatusBadRequest, "/api/library/v1/series/bogus"+route.suffix, route.body)
 		c.call(t, srv, id, http.StatusNotFound, "/api/library/v1/series/tvdb:404"+route.suffix, route.body)
@@ -615,17 +694,26 @@ func checkErrorContract(t *testing.T, c *contract, srv *Server) {
 func checkServerFailures(t *testing.T, c *contract, srv *Server) {
 	t.Helper()
 	holder := coord.NewHolder("reconcile", "other")
+	holder.PID = os.Getppid() // Alive, and not this process: recover clears its own claims.
 	seedSeries(t, srv, &series.Series{
 		Ref:        mustSeriesRef(t, "Held"),
 		Metadata:   "tvdb:2",
 		InProgress: &holder,
 	})
 	routes := map[string]struct{ suffix, body string }{
-		"plan_series_reconcile": {"/reconcile/plan", ""},
-		"update_series_tags":    {"/tags", `{"tags":["a"]}`},
+		"plan_series_reconcile":    {"/reconcile/plan", ""},
+		"update_series_tags":       {"/tags", `{"tags":["a"]}`},
+		"reset_series_staging":     {"/reset", `{"all":true}`},
+		"recover_series_reconcile": {"/reconcile/recover", ""},
+		"empty_series_trash":       {"/trash", ""},
+		"restore_series_trash":     {"/trash/01ARZ3NDEKTSV4RRFFQ69G5FAV/restore", ""},
 	}
 	for id, route := range routes {
 		c.call(t, srv, id, http.StatusConflict, "/api/library/v1/series/tvdb:2"+route.suffix, route.body)
+	}
+	recovered := c.call(t, srv, "recover_series_reconcile", http.StatusOK, "/api/library/v1/series/tvdb:2/reconcile/recover", `{"force":true}`)
+	if recovered["cleared"] != true || recovered["priorHolder"] == nil {
+		t.Errorf("recover = %v, want the cleared claim and its holder", recovered)
 	}
 
 	corrupt := filepath.Join(paths.SeriesDir(srv.deps.Workflow.LibRoot, mustSeriesRef(t, "Held")), ".kura", "series.json")
@@ -653,6 +741,7 @@ func checkNotReady(t *testing.T, c *contract) {
 	srv.deps.Workflow.Index = index
 	index.TriggerRebuild(context.Background(), "test")
 	c.call(t, srv, "list_series", http.StatusServiceUnavailable, "/api/library/v1/series", "")
+	c.call(t, srv, "empty_trash", http.StatusInternalServerError, "/api/library/v1/trash", "")
 	close(gate)
 	if err := index.WaitReady(context.Background()); err != nil {
 		t.Fatal(err)

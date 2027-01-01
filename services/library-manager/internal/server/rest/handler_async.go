@@ -9,34 +9,6 @@ import (
 	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
 
-// stageRequest is the POST /api/library/v1/series/{ref}/stage body. Mirrors
-// workflow.StageInput; transports parse domain refs at the boundary.
-type stageRequest struct {
-	Episodes []stageEpisode `json:"episodes,omitempty"`
-	Trash    []stageTrash   `json:"trash,omitempty"`
-	Extras   []stageExtra   `json:"extras,omitempty"`
-}
-
-type stageEpisode struct {
-	Episode    string            `json:"episode"`
-	Media      string            `json:"media"`
-	Source     string            `json:"source,omitempty"`
-	Companions []string          `json:"companions,omitempty"`
-	Replace    bool              `json:"replace,omitempty"`
-	Attrs      map[string]string `json:"attrs,omitempty"`
-}
-
-type stageTrash struct {
-	Path       string   `json:"path"`
-	Companions []string `json:"companions,omitempty"`
-}
-
-type stageExtra struct {
-	Season int    `json:"season"`
-	Source string `json:"source"`
-	Prefix string `json:"prefix,omitempty"`
-}
-
 func (s *Server) handleScan(w http.ResponseWriter, r *http.Request) {
 	ref, err := s.resolveRefPath(r.PathValue("ref"))
 	if err != nil {
@@ -85,12 +57,12 @@ func (s *Server) handleStage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	var req stageRequest
+	var req api.StageRequest
 	if err := decodeJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return
 	}
-	in, err := workflow.BuildStageInput(stageRequestToWorkflow(req))
+	in, err := workflow.BuildStageInput(req)
 	if err != nil {
 		writeError(w, &validationError{msg: err.Error()})
 		return
@@ -98,41 +70,6 @@ func (s *Server) handleStage(w http.ResponseWriter, r *http.Request) {
 	in.Ref = ref
 	job := workflow.Stage(r.Context(), s.deps.Workflow, in)
 	writeSubmission(w, job)
-}
-
-// stageRequestToWorkflow flattens the wire-shape stageRequest into the
-// transport-neutral workflow.StageRequest. One field-by-field copy
-// per axis; the workflow side owns selector + episode-marker parsing.
-func stageRequestToWorkflow(req stageRequest) workflow.StageRequest {
-	out := workflow.StageRequest{
-		Episodes: make([]workflow.StageRequestEpisode, 0, len(req.Episodes)),
-		Trash:    make([]workflow.StageRequestTrash, 0, len(req.Trash)),
-		Extras:   make([]workflow.StageRequestExtra, 0, len(req.Extras)),
-	}
-	for _, ep := range req.Episodes {
-		out.Episodes = append(out.Episodes, workflow.StageRequestEpisode{
-			Episode:    ep.Episode,
-			Media:      ep.Media,
-			Source:     ep.Source,
-			Companions: ep.Companions,
-			Replace:    ep.Replace,
-			Attrs:      ep.Attrs,
-		})
-	}
-	for _, t := range req.Trash {
-		out.Trash = append(out.Trash, workflow.StageRequestTrash{
-			Path:       t.Path,
-			Companions: t.Companions,
-		})
-	}
-	for _, ex := range req.Extras {
-		out.Extras = append(out.Extras, workflow.StageRequestExtra{
-			Season: ex.Season,
-			Source: ex.Source,
-			Prefix: ex.Prefix,
-		})
-	}
-	return out
 }
 
 // writeSubmission answers every async submission. A tracked job gets the

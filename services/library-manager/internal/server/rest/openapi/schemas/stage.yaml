@@ -1,3 +1,99 @@
+StageRequest:
+  type: object
+  additionalProperties: false
+  description: At least one item.
+  properties:
+    episodes:
+      type: array
+      items:
+        $ref: "#/StageRequestEpisode"
+    trash:
+      type: array
+      description: Files of the series to put into the trash.
+      items:
+        $ref: "#/StageRequestTrash"
+    extras:
+      type: array
+      description: Files or directories to add to a season as extras.
+      items:
+        $ref: "#/StageRequestExtra"
+
+StageRequestEpisode:
+  type: object
+  additionalProperties: false
+  required: [episode, media]
+  properties:
+    episode:
+      type: string
+      description: >-
+        An episode of the series. The short form is accepted too.
+      example: S01E03
+    media:
+      type: string
+      description: >-
+        inbox:<rel> selector of the media file, or series:<rel> selector of one
+        that is in the series directory already. With the file the episode uses
+        now, this corrects its source and attrs in place.
+      example: inbox:Show/Show - 03.mkv
+    source:
+      type: string
+      description: >-
+        WebRip, BluRay, Web-DL, TVRip, HDTV or DVDRip. Omit it to detect it from
+        the file.
+    companions:
+      type: array
+      description: >-
+        inbox:<rel> selectors of files that belong to the media, such as
+        subtitles. None are looked up if you omit this. Always omit it for
+        series: media, which takes none.
+      items:
+        type: string
+    replace:
+      type: boolean
+      default: false
+      description: >-
+        Needed when other media is active or staged for the episode. The active
+        file moves to the trash when the reconcile is applied.
+    attrs:
+      type: object
+      description: >-
+        Free-form values to keep with the media. At most 16. A key has at most 64
+        characters and matches [a-z0-9_.]+.
+      maxProperties: 16
+      additionalProperties:
+        type: string
+        maxLength: 1024
+
+StageRequestTrash:
+  type: object
+  additionalProperties: false
+  required: [path]
+  properties:
+    path:
+      type: string
+      description: series:<rel> selector of a file that no episode uses.
+    companions:
+      type: array
+      description: series:<rel> selectors of files that go with it.
+      items:
+        type: string
+
+StageRequestExtra:
+  type: object
+  additionalProperties: false
+  required: [season, source]
+  properties:
+    season:
+      type: integer
+      minimum: 0
+    source:
+      type: string
+      description: inbox:<rel> selector of a file or directory.
+    prefix:
+      type: string
+      description: >-
+        Name of a subdirectory for it below the Extra directory of the season.
+
 StageResult:
   type: object
   description: Result of a stage job.

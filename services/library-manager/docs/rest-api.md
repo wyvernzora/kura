@@ -49,30 +49,14 @@ SeriesRef in the request body as `directory`.
 
 ## Endpoints
 
-The [OpenAPI contract](#openapi-contract) describes the other routes. These
-are not in it:
-
-| Method | Path | Body | Response | Headers |
-|--------|------|------|----------|---------|
-| GET    | `/healthz` | — | `{ok, version, libraryRoot, uptimeMs, startedAt}` | — |
-| GET    | `/api/library/v1/openapi.json` | — | OpenAPI contract, agent operations only | ETag |
-| POST   | `/api/library/v1/series/{ref}/reset` | `{episode?, trash?, extras?, all?}` | Reset summary | — |
-| POST   | `/api/library/v1/series/{ref}/stage` | `{episodes[{episode, media, source?, companions?, replace?, attrs?}], trash[], extras[]}` | `202 Job` | async |
-| POST   | `/api/library/v1/series/{ref}/reconcile/recover` | `{force?}` | `{directory, cleared, priorHolder?}` | — |
-| GET    | `/api/library/v1/series/{ref}/trash` | — | Trash listing | ETag |
-| GET    | `/api/library/v1/trash` | — | Trash across every indexed series | ETag |
-| POST   | `/api/library/v1/series/{ref}/trash/{ulid}/restore` | — | Trash restore result | — |
-| DELETE | `/api/library/v1/series/{ref}/trash` | — | Trash empty result | — |
-| DELETE | `/api/library/v1/trash` | — | Empty result across every indexed series | — |
-| POST   | `/api/library/v1/reindex` | — | `202 Job` | async |
-| POST   | `/api/library/v1/scan` | `{refresh?, metadataOnly?, concurrency?}` | `202 Job` | async |
+The [OpenAPI contract](#openapi-contract) describes every route below
+`/api/library/v1` but one: `GET /api/library/v1/openapi.json` serves the part
+for agents, with an `ETag`. Outside of it, `GET /healthz` returns
+`{ok, version, libraryRoot, uptimeMs, startedAt}`.
 
 The body of both `scan` routes and of `reconcile/recover` is optional. An
 empty body means no options; a body without a `Content-Length` (chunked) is
 read like any other. Data after the options, or a cut-off body, answers 400.
-
-Episode stage entries accept optional `attrs`, a flat string map stored on
-the staged media record. Attrs are not queryable or indexed.
 
 `AIRING_SEASON`, an `episodes` selector of `GET /api/library/v1/series/{ref}`,
 uses the same airing/tail window as list `isAiring`. The list `status` and
@@ -86,7 +70,7 @@ and middleware chain (CORS, version header, recover) are in
 ## OpenAPI contract
 
 `internal/server/rest/openapi/` holds the hand-written OpenAPI 3.0.3 contract.
-It is the authority for the routes it covers. `openapi.yaml` lists the URL paths,
+It is the authority for the routes. `openapi.yaml` lists the URL paths,
 `paths/` has one file per path, and `schemas/` has the components by topic.
 Tests check handler responses against these sources.
 
@@ -100,7 +84,7 @@ and the binary embeds it. It is not committed; `make gen-openapi` builds it alon
 A binary built without it logs a warning at startup and answers the route with
 `503 server_not_ready`. Everything else works.
 
-The Go wire types of these routes, `pkg/api/wire.gen.go`, are generated from the
+The Go wire types, `pkg/api/wire.gen.go`, are generated from the
 full contract. To change one, edit the YAML first, run `make gen-ts`, which also
 updates the web types, and then change the handler; `make check-gen` fails when
 the committed files are stale. The types do not check status codes, which
@@ -109,17 +93,8 @@ optional fields appear, or error kinds. The contract tests cover those.
 ## Async jobs
 
 Mutating long workflows (`scan`, `stage`, `reconcile apply`,
-`reindex`, library `scan`) return `202 Accepted` with:
-
-```json
-{
-  "jobId": "01HQF3XK...",
-  "kind": "reconcile_apply",
-  "statusUrl": "/api/library/v1/jobs/01HQF3XK...",
-  "streamUrl": "/api/library/v1/jobs/01HQF3XK.../stream",
-  "submittedAt": "2026-05-09T12:34:56Z"
-}
-```
+`reindex`, library `scan`) return `202 Accepted` with the `jobId`, `kind`,
+`statusUrl`, `streamUrl` and `submittedAt` of the job.
 
 Poll `statusUrl` or stream `streamUrl` to follow progress. The stream
 checks the job every 250 ms.

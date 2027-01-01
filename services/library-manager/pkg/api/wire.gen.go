@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/wyvernzora/kura/services/library-manager/internal/coord"
 	"github.com/wyvernzora/kura/services/library-manager/pkg/api/refs"
 )
 
@@ -414,10 +415,65 @@ type ReconcilePlanDetail struct {
 	TrashItems []ReconcileTrashChange `json:"trashItems,omitempty"`
 }
 
+// RecoverReconcile defines model for RecoverReconcile.
+type RecoverReconcile struct {
+	// Cleared False when the series had no claim.
+	Cleared   bool        `json:"cleared"`
+	Directory refs.Series `json:"directory"`
+
+	// PriorHolder The process that held the claim.
+	PriorHolder *coord.Holder `json:"priorHolder,omitempty"`
+}
+
+// RecoverRequest defines model for RecoverRequest.
+type RecoverRequest struct {
+	// Force Clear the claim even if its holder may still be at work.
+	Force bool `json:"force,omitempty"`
+}
+
 // ReindexResult Result of a library-wide reindex job.
 type ReindexResult struct {
 	// Items Number of rows in the rebuilt index.
 	Items int `json:"items"`
+}
+
+// ResetRecord defines model for ResetRecord.
+type ResetRecord struct {
+	// Episode Season and episode number. Season 0 holds specials.
+	//
+	// Example: S01E0001
+	Episode EpisodeRef `json:"episode"`
+	Record  MediaShow  `json:"record"`
+}
+
+// ResetRequest defines model for ResetRequest.
+type ResetRequest struct {
+	// All Drop everything that is staged. The other properties are ignored then, but a malformed one is still an error.
+	All bool `json:"all,omitempty"`
+
+	// Episode Drop the staged media of this episode. Only the padded form that get_series returns is accepted.
+	//
+	// Example: S01E0003
+	Episode string `json:"episode,omitempty"`
+
+	// ExtraIds Ids of staged extras to drop. An unknown id is ignored.
+	ExtraIds []string `json:"extraIds,omitempty"`
+
+	// TrashIds Ids of staged trash to drop. An unknown id is ignored.
+	TrashIds []string `json:"trashIds,omitempty"`
+}
+
+// ResetResult defines model for ResetResult.
+type ResetResult struct {
+	// ExtraRemoved Ids of the dropped staged extras.
+	ExtraRemoved []string   `json:"extraRemoved,omitempty"`
+	Record       *MediaShow `json:"record,omitempty"`
+
+	// Records What was dropped with all.
+	Records []ResetRecord `json:"records,omitempty"`
+
+	// TrashRemoved Ids of the dropped staged trash.
+	TrashRemoved []string `json:"trashRemoved,omitempty"`
 }
 
 // Resolution defines model for Resolution.
@@ -432,6 +488,18 @@ type ResolveRequest struct {
 	//
 	// Example: ["Ascendance of a Bookworm"]
 	Terms []string `json:"terms"`
+}
+
+// ScanAllRequest defines model for ScanAllRequest.
+type ScanAllRequest struct {
+	// Concurrency Number of series to scan at the same time.
+	Concurrency int `json:"concurrency,omitempty"`
+
+	// MetadataOnly Skip the filesystem walk and refresh provider data only.
+	MetadataOnly bool `json:"metadataOnly,omitempty"`
+
+	// Refresh Probe media again even when size and modification time are unchanged.
+	Refresh bool `json:"refresh,omitempty"`
 }
 
 // ScanAllResult Result of a library-wide scan_all job.
@@ -634,6 +702,61 @@ type SeriesTags struct {
 	Tags []string `json:"tags"`
 }
 
+// StageRequest At least one item.
+type StageRequest struct {
+	Episodes []StageRequestEpisode `json:"episodes,omitempty"`
+
+	// Extras Files or directories to add to a season as extras.
+	Extras []StageRequestExtra `json:"extras,omitempty"`
+
+	// Trash Files of the series to put into the trash.
+	Trash []StageRequestTrash `json:"trash,omitempty"`
+}
+
+// StageRequestEpisode defines model for StageRequestEpisode.
+type StageRequestEpisode struct {
+	// Attrs Free-form values to keep with the media. At most 16. A key has at most 64 characters and matches [a-z0-9_.]+.
+	Attrs map[string]string `json:"attrs,omitempty"`
+
+	// Companions inbox:<rel> selectors of files that belong to the media, such as subtitles. None are looked up if you omit this. Always omit it for series: media, which takes none.
+	Companions []string `json:"companions,omitempty"`
+
+	// Episode An episode of the series. The short form is accepted too.
+	//
+	// Example: S01E03
+	Episode string `json:"episode"`
+
+	// Media inbox:<rel> selector of the media file, or series:<rel> selector of one that is in the series directory already. With the file the episode uses now, this corrects its source and attrs in place.
+	//
+	// Example: inbox:Show/Show - 03.mkv
+	Media string `json:"media"`
+
+	// Replace Needed when other media is active or staged for the episode. The active file moves to the trash when the reconcile is applied.
+	Replace bool `json:"replace,omitempty"`
+
+	// Source WebRip, BluRay, Web-DL, TVRip, HDTV or DVDRip. Omit it to detect it from the file.
+	Source string `json:"source,omitempty"`
+}
+
+// StageRequestExtra defines model for StageRequestExtra.
+type StageRequestExtra struct {
+	// Prefix Name of a subdirectory for it below the Extra directory of the season.
+	Prefix string `json:"prefix,omitempty"`
+	Season int    `json:"season"`
+
+	// Source inbox:<rel> selector of a file or directory.
+	Source string `json:"source"`
+}
+
+// StageRequestTrash defines model for StageRequestTrash.
+type StageRequestTrash struct {
+	// Companions series:<rel> selectors of files that go with it.
+	Companions []string `json:"companions,omitempty"`
+
+	// Path series:<rel> selector of a file that no episode uses.
+	Path string `json:"path"`
+}
+
 // StageResult Result of a stage job.
 type StageResult struct {
 	Episodes []StageEpisodeResult `json:"episodes"`
@@ -708,4 +831,95 @@ type TagUpdate struct {
 	//
 	// Example: ["priority:high","!maintenance:requested"]
 	Tags []string `json:"tags"`
+}
+
+// TrashCompanion defines model for TrashCompanion.
+type TrashCompanion struct {
+	// Path series:<rel> selector of the place the file was in. For an entry of an older version with an absolute path, the place of the file in the trash.
+	Path      string `json:"path"`
+	SizeBytes int64  `json:"sizeBytes"`
+}
+
+// TrashEmpty defines model for TrashEmpty.
+type TrashEmpty struct {
+	// Attempts Number of matching entries. Higher than totalEntries when some could not be deleted. Omitted when 0.
+	Attempts int `json:"attempts,omitempty"`
+
+	// Failures The series where something failed. Only a library-wide call has it.
+	Failures       []TrashEmptyFailure `json:"failures,omitempty"`
+	ReclaimedBytes int64               `json:"reclaimedBytes"`
+
+	// Series The series that lost entries.
+	Series []TrashSeriesEmpty `json:"series"`
+
+	// TotalEntries Number of deleted entries.
+	TotalEntries int `json:"totalEntries"`
+}
+
+// TrashEmptyFailure defines model for TrashEmptyFailure.
+type TrashEmptyFailure struct {
+	Directory refs.Series `json:"directory"`
+	Error     string      `json:"error"`
+}
+
+// TrashEntry episode is S00E0000 when the file did not belong to one.
+type TrashEntry struct {
+	Companions []TrashCompanion `json:"companions,omitempty"`
+
+	// Episode Season and episode number. Season 0 holds specials.
+	//
+	// Example: S01E0001
+	Episode EpisodeRef `json:"episode"`
+
+	// ID Pass it to restore_series_trash as ulid.
+	ID string `json:"id"`
+
+	// MediaPath series:<rel> selector of the place the file was in.
+	MediaPath  string `json:"mediaPath"`
+	Resolution string `json:"resolution,omitempty"`
+
+	// SizeBytes Size of the media file without its companions.
+	SizeBytes int64     `json:"sizeBytes"`
+	Source    string    `json:"source,omitempty"`
+	TrashedAt time.Time `json:"trashedAt"`
+}
+
+// TrashList defines model for TrashList.
+type TrashList struct {
+	// Series The series that have matching entries, sorted by directory.
+	Series       []TrashSeriesEntry `json:"series"`
+	TotalBytes   int64              `json:"totalBytes"`
+	TotalEntries int                `json:"totalEntries"`
+}
+
+// TrashRestore episode is S00E0000 when the files did not belong to one.
+type TrashRestore struct {
+	// Episode Season and episode number. Season 0 holds specials.
+	//
+	// Example: S01E0001
+	Episode EpisodeRef `json:"episode"`
+
+	// Restored series:<rel> selectors of the files that are back.
+	Restored []string `json:"restored"`
+}
+
+// TrashSeriesEmpty defines model for TrashSeriesEmpty.
+type TrashSeriesEmpty struct {
+	Directory      refs.Series `json:"directory"`
+	ReclaimedBytes int64       `json:"reclaimedBytes"`
+
+	// Removed Ids of the deleted entries.
+	Removed []string `json:"removed"`
+}
+
+// TrashSeriesEntry defines model for TrashSeriesEntry.
+type TrashSeriesEntry struct {
+	Bytes     int64       `json:"bytes"`
+	Directory refs.Series `json:"directory"`
+
+	// Entries Oldest first.
+	Entries []TrashEntry `json:"entries"`
+
+	// Ref Metadata ref.
+	Ref refs.Metadata `json:"ref"`
 }

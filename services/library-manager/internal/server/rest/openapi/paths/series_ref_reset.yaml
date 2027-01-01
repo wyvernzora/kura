@@ -1,0 +1,45 @@
+post:
+  operationId: reset_series_staging
+  tags: [series, agent]
+  description: |-
+    Drop staged records from a series.
+
+    Clears intent only: no media on disk is touched. Name one episode, staged
+    trash and extras by their ids from get_series, or everything with all.
+
+    A plan made before is stale once something was dropped.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/reset.yaml#/ResetRequest"
+  responses:
+    "200":
+      description: What was dropped. Empty when all found nothing.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/reset.yaml#/ResetResult"
+    "400":
+      description: A malformed ref, request body, episode or id.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      $ref: "../schemas/errors.yaml#/SeriesHeld"
+    "422":
+      description: >-
+        Nothing to drop (no_staged), or the series has no such episode
+        (invalid_episode). Nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

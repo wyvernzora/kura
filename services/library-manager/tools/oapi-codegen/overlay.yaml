@@ -89,6 +89,8 @@ actions:
     update: {x-go-name: Staged}
   - target: $.components.schemas.StageResult.properties.episodes.items.properties.record
     update: {x-go-name: Record}
+  - target: $.components.schemas['ResetResult','ResetRecord'].properties.record
+    update: {x-go-name: Record}
   - target: $.components.schemas..stepIds
     update: {x-go-name: StepIDs}
 
@@ -102,12 +104,16 @@ actions:
       x-go-type: refs.Episode
       x-go-type-import: &refs
         path: github.com/wyvernzora/kura/services/library-manager/pkg/api/refs
-  - target: $.components.schemas['Series','SeriesRow','AddResult','Candidate','SeriesTags'].properties.ref
+  - target: $.components.schemas['Series','SeriesRow','AddResult','Candidate','SeriesTags','TrashSeriesEntry'].properties.ref
     update: {x-go-type: refs.Metadata, x-go-type-import: *refs}
-  - target: $.components.schemas['Series','AddResult'].properties.directory
+  - target: $.components.schemas['Series','AddResult','RecoverReconcile','TrashSeriesEntry','TrashSeriesEmpty','TrashEmptyFailure'].properties.directory
     update: {x-go-type: refs.Series, x-go-type-import: *refs}
   - target: $.components.schemas.ReconcilePlan.properties.plan.properties.series
     update: {x-go-type: refs.Series, x-go-type-import: *refs}
+  - target: $.components.schemas.RecoverReconcile.properties.priorHolder
+    update:
+      x-go-type: coord.Holder
+      x-go-type-import: {path: github.com/wyvernzora/kura/services/library-manager/internal/coord}
 
   # Values the service already holds as text.
   - target: $.components.schemas['Media','Companion','StagedTrash','StagedExtra','InboxEntry'].properties['modifiedAt','addedAt']
@@ -136,6 +142,10 @@ actions:
   - target: $.components.schemas.Series.properties.artwork
     update: &pointer {x-go-type-skip-optional-pointer: false}
   - target: $.components.schemas.Episode.properties['active','staged']
+    update: *pointer
+  - target: $.components.schemas.ResetResult.properties.record
+    update: *pointer
+  - target: $.components.schemas.RecoverReconcile.properties.priorHolder
     update: *pointer
   - target: $.components.schemas.ReconcilePlan.properties.createdAt
     update: *pointer

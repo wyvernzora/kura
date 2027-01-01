@@ -1,0 +1,164 @@
+OlderThan:
+  name: olderThan
+  in: query
+  description: >-
+    Only take entries that were trashed at least this long ago. A Go duration
+    that is not negative, for example 720h. There is no unit for days. Omit it
+    for all entries.
+  schema:
+    type: string
+  example: 720h
+
+BadTrashRequest:
+  description: A malformed parameter, or a negative olderThan.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
+IndexFailure:
+  description: >-
+    Internal failure. This includes a call while the library index is still
+    being rebuilt.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
+TrashList:
+  type: object
+  required: [series, totalEntries, totalBytes]
+  properties:
+    series:
+      type: array
+      description: The series that have matching entries, sorted by directory.
+      items:
+        $ref: "#/TrashSeriesEntry"
+    totalEntries:
+      type: integer
+    totalBytes:
+      type: integer
+      format: int64
+
+TrashSeriesEntry:
+  type: object
+  required: [directory, ref, entries, bytes]
+  properties:
+    directory:
+      type: string
+    ref:
+      type: string
+      description: Metadata ref.
+    entries:
+      type: array
+      description: Oldest first.
+      items:
+        $ref: "#/TrashEntry"
+    bytes:
+      type: integer
+      format: int64
+
+TrashEntry:
+  type: object
+  description: episode is S00E0000 when the file did not belong to one.
+  required: [id, episode, trashedAt, mediaPath, sizeBytes]
+  properties:
+    id:
+      type: string
+      description: Pass it to restore_series_trash as ulid.
+    episode:
+      $ref: "series.yaml#/EpisodeRef"
+    trashedAt:
+      type: string
+      format: date-time
+    mediaPath:
+      type: string
+      description: series:<rel> selector of the place the file was in.
+    source:
+      type: string
+    resolution:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+      description: Size of the media file without its companions.
+    companions:
+      type: array
+      items:
+        $ref: "#/TrashCompanion"
+
+TrashCompanion:
+  type: object
+  required: [path, sizeBytes]
+  properties:
+    path:
+      type: string
+      description: >-
+        series:<rel> selector of the place the file was in. For an entry of an
+        older version with an absolute path, the place of the file in the trash.
+    sizeBytes:
+      type: integer
+      format: int64
+
+TrashEmpty:
+  type: object
+  required: [series, totalEntries, reclaimedBytes]
+  properties:
+    series:
+      type: array
+      description: The series that lost entries.
+      items:
+        $ref: "#/TrashSeriesEmpty"
+    totalEntries:
+      type: integer
+      description: Number of deleted entries.
+    attempts:
+      type: integer
+      description: >-
+        Number of matching entries. Higher than totalEntries when some could not
+        be deleted. Omitted when 0.
+    reclaimedBytes:
+      type: integer
+      format: int64
+    failures:
+      type: array
+      description: The series where something failed. Only a library-wide call has it.
+      items:
+        $ref: "#/TrashEmptyFailure"
+
+TrashSeriesEmpty:
+  type: object
+  required: [directory, removed, reclaimedBytes]
+  properties:
+    directory:
+      type: string
+    removed:
+      type: array
+      description: Ids of the deleted entries.
+      items:
+        type: string
+    reclaimedBytes:
+      type: integer
+      format: int64
+
+TrashEmptyFailure:
+  type: object
+  required: [directory, error]
+  properties:
+    directory:
+      type: string
+    error:
+      type: string
+
+TrashRestore:
+  type: object
+  description: episode is S00E0000 when the files did not belong to one.
+  required: [episode, restored]
+  properties:
+    episode:
+      $ref: "series.yaml#/EpisodeRef"
+    restored:
+      type: array
+      description: series:<rel> selectors of the files that are back.
+      items:
+        type: string

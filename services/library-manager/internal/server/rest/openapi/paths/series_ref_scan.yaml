@@ -38,14 +38,6 @@ post:
     "404":
       $ref: "../schemas/series.yaml#/SeriesNotFound"
     "409":
-      description: >-
-        Another job is running for this series (busy), and nothing was started.
-        data.existing names it. Poll get_job with data.existing.jobId until that
-        job has finished, then submit again. If it was an apply that failed,
-        follow the failure guidance of apply_series_reconcile instead.
-      content:
-        application/json:
-          schema:
-            $ref: "../schemas/errors.yaml#/Error"
+      $ref: "../schemas/jobs.yaml#/SeriesJobRunning"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"

@@ -33,7 +33,8 @@ func TestGenerate_AgentOperations(t *testing.T) {
 	}
 	want := []string{
 		"add_series", "apply_series_reconcile", "get_job", "get_series", "import_series", "list_inbox", "list_series",
-		"plan_series_reconcile", "resolve_series", "scan_series", "update_series_tags",
+		"plan_series_reconcile", "reset_series_staging", "resolve_series", "scan_series", "stage_series_media",
+		"update_series_tags",
 	}
 	if got := slices.Sorted(maps.Keys(operations(doc))); !slices.Equal(got, want) {
 		t.Errorf("operations = %v, want %v", got, want)

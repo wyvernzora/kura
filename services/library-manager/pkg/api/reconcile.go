@@ -1,9 +1,6 @@
 package api
 
-import (
-	"github.com/wyvernzora/kura/services/library-manager/internal/coord"
-	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
-)
+import "github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 
 // ReconcileApply is workflow.ApplyReconcile's response. Populated on
 // both success and failure: AppliedSteps + AppliedStepIDs reflect what
@@ -35,13 +32,4 @@ type FailedReconcileStep struct {
 	To         string `json:"to,omitempty"`
 	Path       string `json:"path,omitempty"`
 	ErrMessage string `json:"error"`
-}
-
-// RecoverReconcile is workflow.RecoverReconcile's response. Cleared is
-// true when an in_progress claim was actually removed; PriorHolder
-// identifies who was holding it.
-type RecoverReconcile struct {
-	Directory   refs.Series   `json:"directory"`
-	Cleared     bool          `json:"cleared"`
-	PriorHolder *coord.Holder `json:"priorHolder,omitempty"`
 }

@@ -1,0 +1,14 @@
+post:
+  operationId: reindex_library
+  tags: [library]
+  description: |-
+    Rebuild the library index from the metadata of every series. Asynchronous.
+
+    If a rebuild is already running, its jobId is returned.
+  responses:
+    "202":
+      $ref: "../schemas/jobs.yaml#/Accepted"
+    "409":
+      $ref: "../schemas/jobs.yaml#/LibraryJobRunning"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

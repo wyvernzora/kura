@@ -1,0 +1,50 @@
+post:
+  operationId: restore_series_trash
+  tags: [trash]
+  description: |-
+    Move a trash entry back to the place it was in.
+
+    This moves files only. Scan the series afterwards to record them.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+    - name: ulid
+      in: path
+      required: true
+      description: Id of the trash entry.
+      schema:
+        type: string
+  responses:
+    "200":
+      description: The files are back.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/trash.yaml#/TrashRestore"
+    "400":
+      description: A malformed ref or id.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      description: >-
+        The library does not track this ref, the series has no such entry, or one
+        of its files is missing from the trash. If that file is a companion, the
+        media file is back already, and a retry answers 409.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "409":
+      description: >-
+        Another operation holds the series (busy), or a file is in the way
+        (conflict). data.targets has the absolute paths of such files on the
+        server. An entry of an older version that holds the absolute path of a
+        companion is always a conflict, and nothing was changed: data.id and
+        data.path name the entry and the companion in the trash.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

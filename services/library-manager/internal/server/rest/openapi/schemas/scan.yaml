@@ -17,6 +17,23 @@ ScanRequest:
         official, dvd, absolute, alternate or regional. Omit it to keep the
         current one.
 
+ScanAllRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    refresh:
+      type: boolean
+      default: false
+      description: Probe media again even when size and modification time are unchanged.
+    metadataOnly:
+      type: boolean
+      default: false
+      description: Skip the filesystem walk and refresh provider data only.
+    concurrency:
+      type: integer
+      default: 4
+      description: Number of series to scan at the same time.
+
 ScanResult:
   type: object
   description: Result of a scan job.

@@ -6,46 +6,8 @@ import (
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/media"
 	domainrefs "github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/selector"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
-
-// StageRequest is the transport-neutral string-input shape every
-// caller (REST handler, MCP tool handler, future transports) maps
-// onto before invoking BuildStageInput. Carrying string-typed fields
-// lets the per-transport wire types stay free of selector.Path /
-// refs.Episode dependencies, and centralizes the marker + selector
-// parsing in one place.
-type StageRequest struct {
-	Episodes []StageRequestEpisode
-	Trash    []StageRequestTrash
-	Extras   []StageRequestExtra
-}
-
-// StageRequestEpisode mirrors EpisodeStageItem with all-string fields.
-// Episode is an episode marker (e.g. "S01E03"). Media + Companions
-// are inbox: selectors.
-type StageRequestEpisode struct {
-	Episode    string
-	Media      string
-	Source     string
-	Companions []string
-	Replace    bool
-	Attrs      map[string]string
-}
-
-// StageRequestTrash mirrors TrashStageItem with all-string fields.
-// Path + Companions are series: selectors.
-type StageRequestTrash struct {
-	Path       string
-	Companions []string
-}
-
-// StageRequestExtra mirrors ExtraStageItem with all-string fields.
-// Source is an inbox: selector.
-type StageRequestExtra struct {
-	Season int
-	Source string
-	Prefix string
-}
 
 // StageRequestError is returned by BuildStageInput when an axis entry
 // fails parse-time validation. Axis is one of "episodes", "trash",
@@ -72,14 +34,14 @@ func (e *StageRequestError) Error() string {
 
 func (e *StageRequestError) Unwrap() error { return e.Cause }
 
-// BuildStageInput parses a transport-neutral StageRequest into the
+// BuildStageInput parses a wire StageRequest into the
 // strongly-typed StageInput the Stage workflow consumes. The Ref
 // field on the returned StageInput is left unset — callers fill it
 // in after their own series-ref lookup so parse-time failures don't
 // require a successful Index.Get to surface. Returns a
 // *StageRequestError on parse failure so transports can render the
 // error in their own wire form.
-func BuildStageInput(req StageRequest) (StageInput, error) {
+func BuildStageInput(req api.StageRequest) (StageInput, error) {
 	if len(req.Episodes) == 0 && len(req.Trash) == 0 && len(req.Extras) == 0 {
 		return StageInput{}, &StageRequestError{
 			Axis:    "episodes",
@@ -107,7 +69,7 @@ func BuildStageInput(req StageRequest) (StageInput, error) {
 	}, nil
 }
 
-func parseStageRequestEpisodes(items []StageRequestEpisode) ([]EpisodeStageItem, error) {
+func parseStageRequestEpisodes(items []api.StageRequestEpisode) ([]EpisodeStageItem, error) {
 	out := make([]EpisodeStageItem, 0, len(items))
 	for index, item := range items {
 		episode, err := domainrefs.ParseEpisodeMarker(item.Episode)
@@ -150,7 +112,7 @@ func parseStageRequestEpisodes(items []StageRequestEpisode) ([]EpisodeStageItem,
 	return out, nil
 }
 
-func parseStageRequestTrash(items []StageRequestTrash) ([]TrashStageItem, error) {
+func parseStageRequestTrash(items []api.StageRequestTrash) ([]TrashStageItem, error) {
 	out := make([]TrashStageItem, 0, len(items))
 	for index, item := range items {
 		if item.Path == "" {
@@ -172,7 +134,7 @@ func parseStageRequestTrash(items []StageRequestTrash) ([]TrashStageItem, error)
 	return out, nil
 }
 
-func parseStageRequestExtras(items []StageRequestExtra) ([]ExtraStageItem, error) {
+func parseStageRequestExtras(items []api.StageRequestExtra) ([]ExtraStageItem, error) {
 	out := make([]ExtraStageItem, 0, len(items))
 	for index, item := range items {
 		if item.Source == "" {

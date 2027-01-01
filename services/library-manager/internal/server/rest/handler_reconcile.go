@@ -5,12 +5,8 @@ import (
 
 	"github.com/wyvernzora/kura/services/library-manager/internal/reconcile"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
 )
-
-// recoverRequest is the POST /api/library/v1/series/{ref}/reconcile/recover body.
-type recoverRequest struct {
-	Force bool `json:"force,omitempty"`
-}
 
 func (s *Server) handleReconcilePlan(w http.ResponseWriter, r *http.Request) {
 	ref, err := s.resolveRefPath(r.PathValue("ref"))
@@ -32,7 +28,7 @@ func (s *Server) handleReconcileRecover(w http.ResponseWriter, r *http.Request) 
 		writeError(w, err)
 		return
 	}
-	var req recoverRequest
+	var req api.RecoverRequest
 	if err := decodeOptionalJSON(r.Body, &req); err != nil {
 		writeError(w, err)
 		return

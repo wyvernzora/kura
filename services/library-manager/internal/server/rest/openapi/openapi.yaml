@@ -38,12 +38,28 @@ paths:
     $ref: paths/series_ref.yaml
   /api/library/v1/series/{ref}/tags:
     $ref: paths/series_ref_tags.yaml
+  /api/library/v1/series/{ref}/stage:
+    $ref: paths/series_ref_stage.yaml
+  /api/library/v1/series/{ref}/reset:
+    $ref: paths/series_ref_reset.yaml
+  /api/library/v1/series/{ref}/trash:
+    $ref: paths/series_ref_trash.yaml
+  /api/library/v1/series/{ref}/trash/{ulid}/restore:
+    $ref: paths/series_ref_trash_ulid_restore.yaml
   /api/library/v1/series/{ref}/scan:
     $ref: paths/series_ref_scan.yaml
   /api/library/v1/series/{ref}/reconcile/plan:
     $ref: paths/series_ref_reconcile_plan.yaml
   /api/library/v1/series/{ref}/reconcile/apply:
     $ref: paths/series_ref_reconcile_apply.yaml
+  /api/library/v1/series/{ref}/reconcile/recover:
+    $ref: paths/series_ref_reconcile_recover.yaml
+  /api/library/v1/trash:
+    $ref: paths/trash.yaml
+  /api/library/v1/reindex:
+    $ref: paths/reindex.yaml
+  /api/library/v1/scan:
+    $ref: paths/scan.yaml
   /api/library/v1/jobs/{job}:
     $ref: paths/jobs_job.yaml
   /api/library/v1/jobs/{job}/stream:

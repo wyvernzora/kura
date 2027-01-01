@@ -15,11 +15,21 @@ post:
     there as a failed job, not by this call, and changes nothing.
 
     not_found with error.data.paths also changed nothing: files to move are
-    missing, or two steps of the plan use the same file. paths lists at most
-    ten of them, total counts all. Once missing files are back, the same token
-    can be used. Otherwise the staged entry that needs the file has to be
-    reset, which no operation in this document does. Then scan before you plan
-    again: without a scan, planning can return the same plan.
+    missing, a file staged as trash changed on disk since it was staged, or two
+    steps of the plan use the same file. paths lists at most ten of them, total
+    counts all. If an earlier apply of this series failed with internal, or the
+    series was busy before, the files may have moved already: do nothing more
+    and report it to the user. Otherwise the same token can be used once missing
+    files are back. If they stay missing, look for the paths in get_series. Drop
+    each staged entry that names one with reset_series_staging. Keep the
+    others: a path that only an active record names needs no reset. Then scan
+    before you plan again: without a scan, planning can return the same plan.
+
+    The exception is a file staged as trash that is still there, but changed or
+    without its companion. Reset its entry. It can be a different file now: tell
+    the user what changed, and stage it as trash again only if the user still
+    wants that file gone. Do not scan before that: a scan can make it the active
+    file of its episode, which cannot be staged as trash. Then plan again.
 
     apply_step_failed means that earlier steps may be done: files may have
     moved while the metadata is usually the old one. The same holds for any

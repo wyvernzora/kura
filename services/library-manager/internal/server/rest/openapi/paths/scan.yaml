@@ -1,0 +1,29 @@
+post:
+  operationId: scan_library
+  tags: [library]
+  description: |-
+    Scan every tracked series. Asynchronous.
+
+    The job succeeds even if some series fail: look at failures in its result.
+    If a library scan with the same refresh and metadataOnly is already running,
+    its jobId is returned.
+  requestBody:
+    required: false
+    description: Scan options. Omit the body for a plain scan.
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/scan.yaml#/ScanAllRequest"
+  responses:
+    "202":
+      $ref: "../schemas/jobs.yaml#/Accepted"
+    "400":
+      description: A malformed request body.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "409":
+      $ref: "../schemas/jobs.yaml#/LibraryJobRunning"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

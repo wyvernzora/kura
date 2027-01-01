@@ -38,40 +38,6 @@ export interface FailedReconcileStep {
   path?: string;
   error: string;
 }
-/**
- * RecoverReconcile is workflow.RecoverReconcile's response. Cleared is
- * true when an in_progress claim was actually removed; PriorHolder
- * identifies who was holding it.
- */
-export interface RecoverReconcile {
-  directory: string;
-  cleared: boolean;
-  priorHolder?: { op: string; token?: string; pid: number; host: string; started: string };
-}
-
-//////////
-// source: reset.go
-
-/**
- * ResetResult is workflow.Reset's response. Single-mode (caller passed
- * one Episode) returns just the dropped Record; the episode is echoed
- * from the input. --all mode returns the per-episode list of dropped
- * records so the caller learns what got cleared. Empty Records on
- * --all means there was nothing staged.
- * TrashRemoved and ExtraRemoved list ULIDs of stagedTrash / stagedExtras
- * entries that were dropped — populated when caller passes TrashIDs /
- * ExtraIDs in ResetInput, or when All=true.
- */
-export interface ResetResult {
-  record?: MediaShow;
-  records?: ResetRecord[];
-  trashRemoved?: string[];
-  extraRemoved?: string[];
-}
-export interface ResetRecord {
-  episode: string;
-  record: MediaShow;
-}
 
 //////////
 // source: scan.go
@@ -106,97 +72,6 @@ export const SkipCodeDuplicateSlot = 'duplicate_slot';
  * reference them by name.
  */
 export const SkipCodeMetadataSlotMissing = 'metadata_slot_missing';
-
-//////////
-// source: trash.go
-
-/**
- * TrashList is workflow.TrashList's response. Series are sorted by
- * SeriesRef; entries within each series are sorted by ULID
- * (chronological order since ULIDs are time-ordered). Library-wide
- * listings cover indexed series only — trash under a directory the
- * index has never seen is not kura's to report.
- */
-export interface TrashList {
-  series: TrashSeriesEntry[];
-  totalEntries: number /* int */;
-  totalBytes: number /* int64 */;
-}
-/**
- * TrashSeriesEntry rolls up trash for one series. Ref is the series'
- * metadata ref, carried so clients can address the per-series routes
- * (every /series/{ref} endpoint) without a second lookup — Directory
- * alone identifies nothing they can call. Every listed series comes
- * from the index, so Ref is always populated.
- */
-export interface TrashSeriesEntry {
-  directory: string;
-  ref: string;
-  entries: TrashEntry[];
-  bytes: number /* int64 */;
-}
-/**
- * TrashEntry mirrors trashfile.Meta in surface-friendly shape.
- * MediaPath / Companions[].Path are `series:<rel>` selectors
- * pointing at the original (pre-trash) locations.
- */
-export interface TrashEntry {
-  id: string;
-  episode: string;
-  trashedAt: string;
-  mediaPath: string;
-  source?: string;
-  resolution?: string;
-  sizeBytes: number /* int64 */;
-  companions?: TrashCompanion[];
-}
-export interface TrashCompanion {
-  path: string;
-  sizeBytes: number /* int64 */;
-}
-/**
- * TrashEmpty is workflow.TrashEmpty's response. Attempts is the total
- * number of trash entries the workflow tried to delete across every
- * targeted series (matched the OlderThan filter); it's >= TotalEntries
- * (entries actually removed). Failures lists per-series errors that
- * stopped one or more deletions; under --all they're best-effort
- * (subsequent series still process), under single-series they cause
- * the workflow to return an error instead. Surfaces enough signal so
- * callers can distinguish "no trash matched the filter" from "every
- * attempt failed" — the latter previously rendered as "Nothing to
- * empty," which was misleading.
- */
-export interface TrashEmpty {
-  series: TrashSeriesEmpty[];
-  totalEntries: number /* int */;
-  attempts?: number /* int */;
-  reclaimedBytes: number /* int64 */;
-  failures?: TrashEmptyFailure[];
-}
-export interface TrashSeriesEmpty {
-  directory: string;
-  removed: string[];
-  reclaimedBytes: number /* int64 */;
-}
-/**
- * TrashEmptyFailure is one series whose trash-empty attempt errored.
- * Error carries the wrapped cause's Error() string; structured payload
- * stays in the server log via deps.Logger.Warn.
- */
-export interface TrashEmptyFailure {
-  directory: string;
-  error: string;
-}
-/**
- * TrashRestore is workflow.TrashRestore's response. Caller passed ref
- * + trash entry ID; the new info is which episode slot the entry came
- * from (recorded at trash time) and the list of paths that got moved
- * back into place. Restored paths are `series:<rel>` selectors.
- */
-export interface TrashRestore {
-  episode: string;
-  restored: string[];
-}
 
 //////////
 // source: wire.gen.go
@@ -746,6 +621,29 @@ export interface ReconcilePlanDetail {
   trashItems?: ReconcileTrashChange[];
 }
 /**
+ * RecoverReconcile defines model for RecoverReconcile.
+ */
+export interface RecoverReconcile {
+  /**
+   * Cleared False when the series had no claim.
+   */
+  cleared: boolean;
+  directory: string;
+  /**
+   * PriorHolder The process that held the claim.
+   */
+  priorHolder?: { op: string; token?: string; pid: number; host: string; started: string };
+}
+/**
+ * RecoverRequest defines model for RecoverRequest.
+ */
+export interface RecoverRequest {
+  /**
+   * Force Clear the claim even if its holder may still be at work.
+   */
+  force?: boolean;
+}
+/**
  * ReindexResult Result of a library-wide reindex job.
  */
 export interface ReindexResult {
@@ -753,6 +651,57 @@ export interface ReindexResult {
    * Items Number of rows in the rebuilt index.
    */
   items: number /* int */;
+}
+/**
+ * ResetRecord defines model for ResetRecord.
+ */
+export interface ResetRecord {
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  record: MediaShow;
+}
+/**
+ * ResetRequest defines model for ResetRequest.
+ */
+export interface ResetRequest {
+  /**
+   * All Drop everything that is staged. The other properties are ignored then, but a malformed one is still an error.
+   */
+  all?: boolean;
+  /**
+   * Episode Drop the staged media of this episode. Only the padded form that get_series returns is accepted.
+   * Example: S01E0003
+   */
+  episode?: string;
+  /**
+   * ExtraIds Ids of staged extras to drop. An unknown id is ignored.
+   */
+  extraIds?: string[];
+  /**
+   * TrashIds Ids of staged trash to drop. An unknown id is ignored.
+   */
+  trashIds?: string[];
+}
+/**
+ * ResetResult defines model for ResetResult.
+ */
+export interface ResetResult {
+  /**
+   * ExtraRemoved Ids of the dropped staged extras.
+   */
+  extraRemoved?: string[];
+  record?: MediaShow;
+  /**
+   * Records What was dropped with all.
+   */
+  records?: ResetRecord[];
+  /**
+   * TrashRemoved Ids of the dropped staged trash.
+   */
+  trashRemoved?: string[];
 }
 /**
  * Resolution defines model for Resolution.
@@ -772,6 +721,23 @@ export interface ResolveRequest {
    * Example: ["Ascendance of a Bookworm"]
    */
   terms: string[];
+}
+/**
+ * ScanAllRequest defines model for ScanAllRequest.
+ */
+export interface ScanAllRequest {
+  /**
+   * Concurrency Number of series to scan at the same time.
+   */
+  concurrency?: number /* int */;
+  /**
+   * MetadataOnly Skip the filesystem walk and refresh provider data only.
+   */
+  metadataOnly?: boolean;
+  /**
+   * Refresh Probe media again even when size and modification time are unchanged.
+   */
+  refresh?: boolean;
 }
 /**
  * ScanAllResult Result of a library-wide scan_all job.
@@ -1028,6 +994,78 @@ export interface SeriesTags {
   tags: string[];
 }
 /**
+ * StageRequest At least one item.
+ */
+export interface StageRequest {
+  episodes?: StageRequestEpisode[];
+  /**
+   * Extras Files or directories to add to a season as extras.
+   */
+  extras?: StageRequestExtra[];
+  /**
+   * Trash Files of the series to put into the trash.
+   */
+  trash?: StageRequestTrash[];
+}
+/**
+ * StageRequestEpisode defines model for StageRequestEpisode.
+ */
+export interface StageRequestEpisode {
+  /**
+   * Attrs Free-form values to keep with the media. At most 16. A key has at most 64 characters and matches [a-z0-9_.]+.
+   */
+  attrs?: { [key: string]: string };
+  /**
+   * Companions inbox:<rel> selectors of files that belong to the media, such as subtitles. None are looked up if you omit this. Always omit it for series: media, which takes none.
+   */
+  companions?: string[];
+  /**
+   * Episode An episode of the series. The short form is accepted too.
+   * Example: S01E03
+   */
+  episode: string;
+  /**
+   * Media inbox:<rel> selector of the media file, or series:<rel> selector of one that is in the series directory already. With the file the episode uses now, this corrects its source and attrs in place.
+   * Example: inbox:Show/Show - 03.mkv
+   */
+  media: string;
+  /**
+   * Replace Needed when other media is active or staged for the episode. The active file moves to the trash when the reconcile is applied.
+   */
+  replace?: boolean;
+  /**
+   * Source WebRip, BluRay, Web-DL, TVRip, HDTV or DVDRip. Omit it to detect it from the file.
+   */
+  source?: string;
+}
+/**
+ * StageRequestExtra defines model for StageRequestExtra.
+ */
+export interface StageRequestExtra {
+  /**
+   * Prefix Name of a subdirectory for it below the Extra directory of the season.
+   */
+  prefix?: string;
+  season: number /* int */;
+  /**
+   * Source inbox:<rel> selector of a file or directory.
+   */
+  source: string;
+}
+/**
+ * StageRequestTrash defines model for StageRequestTrash.
+ */
+export interface StageRequestTrash {
+  /**
+   * Companions series:<rel> selectors of files that go with it.
+   */
+  companions?: string[];
+  /**
+   * Path series:<rel> selector of a file that no episode uses.
+   */
+  path: string;
+}
+/**
  * StageResult Result of a stage job.
  */
 export interface StageResult {
@@ -1116,4 +1154,120 @@ export interface TagUpdate {
    * Example: ["priority:high","!maintenance:requested"]
    */
   tags: string[];
+}
+/**
+ * TrashCompanion defines model for TrashCompanion.
+ */
+export interface TrashCompanion {
+  /**
+   * Path series:<rel> selector of the place the file was in.
+   */
+  path: string;
+  sizeBytes: number /* int64 */;
+}
+/**
+ * TrashEmpty defines model for TrashEmpty.
+ */
+export interface TrashEmpty {
+  /**
+   * Attempts Number of matching entries. Higher than totalEntries when some could not be deleted. Omitted when 0.
+   */
+  attempts?: number /* int */;
+  /**
+   * Failures The series where something failed. Only a library-wide call has it.
+   */
+  failures?: TrashEmptyFailure[];
+  reclaimedBytes: number /* int64 */;
+  /**
+   * Series The series that lost entries.
+   */
+  series: TrashSeriesEmpty[];
+  /**
+   * TotalEntries Number of deleted entries.
+   */
+  totalEntries: number /* int */;
+}
+/**
+ * TrashEmptyFailure defines model for TrashEmptyFailure.
+ */
+export interface TrashEmptyFailure {
+  directory: string;
+  error: string;
+}
+/**
+ * TrashEntry episode is S00E0000 when the file did not belong to one.
+ */
+export interface TrashEntry {
+  companions?: TrashCompanion[];
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  /**
+   * ID Pass it to restore_series_trash as ulid.
+   */
+  id: string;
+  /**
+   * MediaPath series:<rel> selector of the place the file was in.
+   */
+  mediaPath: string;
+  resolution?: string;
+  /**
+   * SizeBytes Size of the media file without its companions.
+   */
+  sizeBytes: number /* int64 */;
+  source?: string;
+  trashedAt: string;
+}
+/**
+ * TrashList defines model for TrashList.
+ */
+export interface TrashList {
+  /**
+   * Series The series that have matching entries, sorted by directory.
+   */
+  series: TrashSeriesEntry[];
+  totalBytes: number /* int64 */;
+  totalEntries: number /* int */;
+}
+/**
+ * TrashRestore episode is S00E0000 when the files did not belong to one.
+ */
+export interface TrashRestore {
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  /**
+   * Restored series:<rel> selectors of the files that are back.
+   */
+  restored: string[];
+}
+/**
+ * TrashSeriesEmpty defines model for TrashSeriesEmpty.
+ */
+export interface TrashSeriesEmpty {
+  directory: string;
+  reclaimedBytes: number /* int64 */;
+  /**
+   * Removed Ids of the deleted entries.
+   */
+  removed: string[];
+}
+/**
+ * TrashSeriesEntry defines model for TrashSeriesEntry.
+ */
+export interface TrashSeriesEntry {
+  bytes: number /* int64 */;
+  directory: string;
+  /**
+   * Entries Oldest first.
+   */
+  entries: TrashEntry[];
+  /**
+   * Ref Metadata ref.
+   */
+  ref: string;
 }
