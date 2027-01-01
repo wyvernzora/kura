@@ -11,7 +11,7 @@ interface CopyButtonProps {
   what?: string;
   label: string;
   icon?: string;
-  variant?: 'pill' | 'icon';
+  variant?: 'pill' | 'icon' | 'inline';
   className?: string;
 }
 
@@ -97,17 +97,18 @@ export function CopyButton({
       aria-label={accessibleLabel}
       title={title}
       className={cn(
-        'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 font-mono text-[11px] font-medium transition-colors',
+        'kura-focusable-kb inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 font-mono text-[11px] font-medium transition-colors',
+        variant === 'pill' ? 'border border-line-soft bg-surface-2' : 'flex-row-reverse',
         state === 'copied'
           ? 'border-status-complete/40 bg-status-complete/10 text-status-complete'
           : state === 'failed'
             ? 'border-status-error/40 bg-status-error/10 text-status-error'
-            : 'border-line-soft bg-surface-2 text-ink-2 hover:bg-overlay-soft hover:text-ink',
+            : 'text-ink-2 hover:bg-overlay-soft hover:text-ink',
         className,
       )}
     >
       <MaterialIcon name={stateIcon} size={14} />
-      <span>{state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : label}</span>
+      <span>{variant === 'inline' && state === 'idle' ? text : title}</span>
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>

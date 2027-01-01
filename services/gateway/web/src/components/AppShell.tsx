@@ -3,11 +3,8 @@ import { type ReactNode, useState } from 'react';
 
 import { MobileDrawer } from '@/components/MobileDrawer';
 import { Sidebar } from '@/components/Sidebar';
-import { PageBarIconButton, PageMobileBar, TopBar } from '@/components/TopBar';
-import { MaterialIcon } from '@/components/ui/material-icon';
-import { RELEASES_REFRESH_EVENT } from '@/lib/releases';
+import { PageMobileBar, TopBar } from '@/components/TopBar';
 import { useSuppressHoverOnScroll } from '@/lib/useSuppressHoverOnScroll';
-import { useReleasesView } from '@/state/releasesView';
 
 interface AppShellProps {
   children: ReactNode;
@@ -24,7 +21,7 @@ interface AppShellProps {
  * the drawer's open state is local because a persisted overlay is
  * never what the user wants on the next visit.
  *
- * The searchless pages (Settings, Trash, Releases) get no top bar on
+ * The searchless pages (Settings and Trash) get no top bar on
  * desktop at all — just the slim mobile bar that keeps the hamburger
  * reachable. `BARLESS_ROUTES` is the list, mapping each to its mobile
  * title.
@@ -40,7 +37,6 @@ interface AppShellProps {
 const BARLESS_ROUTES: Record<string, string> = {
   '/settings': 'Settings',
   '/trash': 'Trash',
-  '/releases': 'Releases',
 };
 
 export function AppShell({ children }: AppShellProps) {
@@ -58,12 +54,7 @@ export function AppShell({ children }: AppShellProps) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         {barlessTitle ? (
-          <PageMobileBar
-            title={barlessTitle}
-            onMenu={openDrawer}
-            back={pathname === '/releases' ? <ReleasesBackButton /> : undefined}
-            action={pathname === '/releases' ? <ReleasesRefreshButton /> : undefined}
-          />
+          <PageMobileBar title={barlessTitle} onMenu={openDrawer} />
         ) : (
           <TopBar onMenu={openDrawer} />
         )}
@@ -71,44 +62,5 @@ export function AppShell({ children }: AppShellProps) {
       </div>
       <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
-  );
-}
-
-/**
- * Releases refreshes explicitly — no polling, no realtime. Its own
- * desktop header carries the labelled button, but below `md` the page
- * has no header of its own and this bar is the only chrome there is.
- *
- * The shell owns the bar, so the button announces the request on the
- * window and the route listens, rather than a refresh callback being
- * threaded down through AppShell for one page's sake.
- */
-function ReleasesRefreshButton() {
-  return (
-    <PageBarIconButton
-      aria-label="Refresh releases"
-      onClick={() => window.dispatchEvent(new Event(RELEASES_REFRESH_EVENT))}
-    >
-      <MaterialIcon name="refresh" size={18} />
-    </PageBarIconButton>
-  );
-}
-
-/**
- * Back button for the releases detail view, mirroring the back pill the
- * full top bar shows on series detail routes. The open detail lives in
- * the releases view store (the shell owns this bar, so the page can't
- * pass a callback down); nothing renders while the listing is showing.
- */
-function ReleasesBackButton() {
-  const openInfohash = useReleasesView((s) => s.openInfohash);
-  const closeRelease = useReleasesView((s) => s.closeRelease);
-  if (!openInfohash) {
-    return null;
-  }
-  return (
-    <PageBarIconButton aria-label="Back to attention queue" onClick={closeRelease}>
-      <MaterialIcon name="arrow_back" size={18} />
-    </PageBarIconButton>
   );
 }
