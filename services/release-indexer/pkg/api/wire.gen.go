@@ -23,7 +23,7 @@ const (
 	SubmitStatusUnmatched  SubmitStatus = "unmatched"
 )
 
-// ClaimItem defines model for Claim.
+// ClaimItem defines model for ClaimItem.
 type ClaimItem struct {
 	// AttemptCount Number of accepted unmatched verdicts. Restarts at 0 when an operator requeues the release.
 	AttemptCount int `json:"attemptCount"`
@@ -40,6 +40,26 @@ type ClaimItem struct {
 
 	// RawItems The source postings of the release.
 	RawItems []ClaimRawItem `json:"rawItems"`
+}
+
+// ClaimPrecedent defines model for ClaimPrecedent.
+type ClaimPrecedent struct {
+	// Infohash v1 btih as 40 lower-case hex digits.
+	Infohash Infohash `json:"infohash"`
+
+	// MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
+	MatchStatus MatchStatus `json:"matchStatus"`
+	PublishedAt time.Time   `json:"publishedAt"`
+
+	// Reason The reason recorded with the verdict. null or empty when it had none.
+	Reason *string `json:"reason"`
+
+	// Ref null unless matchStatus is matched.
+	Ref *string `json:"ref"`
+
+	// Similarity Trigram similarity of the two titles, 0 to 1.
+	Similarity float64 `json:"similarity"`
+	Title      string  `json:"title"`
 }
 
 // ClaimRawItem defines model for ClaimRawItem.
@@ -178,26 +198,6 @@ type MatchEvent struct {
 // MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
 type MatchStatus string
 
-// ClaimPrecedent defines model for Precedent.
-type ClaimPrecedent struct {
-	// Infohash v1 btih as 40 lower-case hex digits.
-	Infohash Infohash `json:"infohash"`
-
-	// MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
-	MatchStatus MatchStatus `json:"matchStatus"`
-	PublishedAt time.Time   `json:"publishedAt"`
-
-	// Reason The reason recorded with the verdict. null or empty when it had none.
-	Reason *string `json:"reason"`
-
-	// Ref null unless matchStatus is matched.
-	Ref *string `json:"ref"`
-
-	// Similarity Trigram similarity of the two titles, 0 to 1.
-	Similarity float64 `json:"similarity"`
-	Title      string  `json:"title"`
-}
-
 // QueueCounts The queue after the request, as in get_queue_stats.
 type QueueCounts struct {
 	Available int `json:"available"`
@@ -252,29 +252,6 @@ type RawPost struct {
 	URL      string `json:"url,omitempty"`
 }
 
-// ReleaseItem defines model for Release.
-type ReleaseItem struct {
-	// Confidence The matcher's score. null when it gave none.
-	Confidence *float64 `json:"confidence"`
-
-	// Infohash v1 btih as 40 lower-case hex digits.
-	Infohash Infohash `json:"infohash"`
-
-	// MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
-	MatchStatus MatchStatus `json:"matchStatus"`
-	PublishedAt time.Time   `json:"publishedAt"`
-
-	// Ref Ref of the matched series. Empty when there is none.
-	Ref string `json:"ref"`
-
-	// SizeBytes null when unrecorded.
-	SizeBytes *int64 `json:"sizeBytes"`
-
-	// Sources Names of the sources that posted the release, for example dmhy.
-	Sources []string `json:"sources"`
-	Title   string   `json:"title"`
-}
-
 // ReleaseDetail defines model for ReleaseDetail.
 type ReleaseDetail struct {
 	// AttemptCount Number of failed match attempts.
@@ -307,6 +284,29 @@ type ReleaseDetail struct {
 	Sources   []string  `json:"sources"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// ReleaseItem defines model for ReleaseItem.
+type ReleaseItem struct {
+	// Confidence The matcher's score. null when it gave none.
+	Confidence *float64 `json:"confidence"`
+
+	// Infohash v1 btih as 40 lower-case hex digits.
+	Infohash Infohash `json:"infohash"`
+
+	// MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
+	MatchStatus MatchStatus `json:"matchStatus"`
+	PublishedAt time.Time   `json:"publishedAt"`
+
+	// Ref Ref of the matched series. Empty when there is none.
+	Ref string `json:"ref"`
+
+	// SizeBytes null when unrecorded.
+	SizeBytes *int64 `json:"sizeBytes"`
+
+	// Sources Names of the sources that posted the release, for example dmhy.
+	Sources []string `json:"sources"`
+	Title   string   `json:"title"`
 }
 
 // ReleaseList defines model for ReleaseList.
@@ -346,10 +346,10 @@ type SubmitRequest struct {
 	Status SubmitStatus `json:"status"`
 }
 
-// SubmitStatus defines model for SubmitRequest.status.
-type SubmitStatus string
-
 // SubmitResponse defines model for SubmitResponse.
 type SubmitResponse struct {
 	Ok bool `json:"ok"`
 }
+
+// SubmitStatus defines model for SubmitStatus.
+type SubmitStatus string

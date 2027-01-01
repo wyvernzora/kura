@@ -1,4 +1,4 @@
-# Go details of the wire types: names and pointers. They stay out of the
+# Go details of the wire types: shared types and pointers. They stay out of the
 # contract. An action whose target matches nothing fails the generator.
 overlay: 1.0.0
 info:
@@ -10,16 +10,6 @@ actions:
     remove: true
   - target: $.components['parameters','responses']
     remove: true
-
-  # Type names.
-  - target: $.components.schemas.Release
-    update: {x-go-name: ReleaseItem}
-  - target: $.components.schemas.Claim
-    update: {x-go-name: ClaimItem}
-  - target: $.components.schemas.Precedent
-    update: {x-go-name: ClaimPrecedent}
-  - target: $.components.schemas.SubmitRequest.properties.status
-    update: {x-go-type-name: SubmitStatus}
 
   # Types shared with code that the contract does not describe.
   - target: $.components.schemas.SetStatusRequest.properties.status

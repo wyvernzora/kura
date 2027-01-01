@@ -19,9 +19,9 @@ ClaimResponse:
     items:
       type: array
       items:
-        $ref: "#/Claim"
+        $ref: "#/ClaimItem"
 
-Claim:
+ClaimItem:
   type: object
   required: [infohash, claimToken, attemptCount, leaseExpiresAt, rawItems, precedents]
   properties:
@@ -50,7 +50,7 @@ Claim:
         Up to three matched or suppressed releases with the most similar titles.
         There is no minimum similarity.
       items:
-        $ref: "#/Precedent"
+        $ref: "#/ClaimPrecedent"
 
 ClaimRawItem:
   type: object
@@ -73,7 +73,7 @@ ClaimRawItem:
       type: string
       format: date-time
 
-Precedent:
+ClaimPrecedent:
   type: object
   required: [infohash, title, matchStatus, ref, reason, similarity, publishedAt]
   properties:
@@ -110,8 +110,7 @@ SubmitRequest:
       format: int64
       description: The token the release was claimed with.
     status:
-      type: string
-      enum: [matched, unmatched, suppressed]
+      $ref: "#/SubmitStatus"
     ref:
       type: string
       description: Series ref, provider:id. Required for matched, ignored otherwise.
@@ -123,6 +122,10 @@ SubmitRequest:
     reason:
       type: string
       description: Free text recorded with the verdict.
+
+SubmitStatus:
+  type: string
+  enum: [matched, unmatched, suppressed]
 
 SubmitResponse:
   type: object

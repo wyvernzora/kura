@@ -5,12 +5,12 @@ ReleaseList:
     items:
       type: array
       items:
-        $ref: "#/Release"
+        $ref: "#/ReleaseItem"
     nextCursor:
       type: string
       description: Present when more releases follow.
 
-Release:
+ReleaseItem:
   type: object
   required: [infohash, ref, title, sizeBytes, publishedAt, confidence, sources, matchStatus]
   properties:
