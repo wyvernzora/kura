@@ -479,15 +479,20 @@ trashing event completed.
   `--all` → errors. Implicit library-wide invocation is intentionally
   not supported.
 - `trash restore` target paths already exist → errors with the
-  conflict list. Operator must move the existing files out of the
-  way before retrying.
+  conflict list and changes nothing. Operator must move the existing
+  files out of the way before retrying.
 - An entry made by an older version can hold the absolute path of a
   companion, which does not tell its place in the series. `trash restore`
   fails for it with `conflict` and changes nothing. `trash list --json`
   shows where the companion is in trash; the table does not show
   companions. Move the files of that entry by hand.
 - A trashed file referenced by `meta.json` has been deleted outside
-  Kura → empty silently skips it; restore errors at move time.
+  Kura → empty silently skips it; restore fails with `not_found` and
+  changes nothing. Move the files that are left by hand.
+- A file called `meta.json` cannot be staged as trash, because the
+  metadata of the entry has that name. `trash restore` fails with
+  `conflict` for an entry of an older version that names such a file,
+  and changes nothing. Move the files of that entry by hand.
 - Manually restoring a file from trash uses `meta.json` to identify
   the original slot and media record. The `scan` re-adoption step
   handles `series.json` reconciliation.

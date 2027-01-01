@@ -864,7 +864,7 @@ export type StageRequestTrash = {
      */
     companions?: Array<string>;
     /**
-     * series:<rel> selector of a file that no episode uses.
+     * series:<rel> selector of a file that no episode uses. The file, like its companions, cannot be called meta.json.
      */
     path: string;
 };
@@ -1905,11 +1905,11 @@ export type restoreSeriesTrashErrors = {
      */
     400: ErrorEnvelope;
     /**
-     * The library does not track this ref, the series has no such entry, or one of its files is missing from the trash. If that file is a companion, the media file is back already, and a retry answers 409.
+     * The library does not track this ref, the series has no such entry, or one of its files is missing from the trash. Nothing was changed.
      */
     404: ErrorEnvelope;
     /**
-     * Another operation holds the series (busy), or a file is in the way (conflict). data.targets has the absolute paths of such files on the server. An entry of an older version that holds the absolute path of a companion is always a conflict, and nothing was changed: data.id and data.path name the entry and the companion in the trash.
+     * Another operation holds the series (busy), or a file is in the way (conflict). data.targets has the absolute paths of such files on the server. An entry of an older version that holds the absolute path of a companion, or a file called meta.json, is always a conflict: data.id and data.path name the entry and the file. Nothing was changed.
      */
     409: ErrorEnvelope;
     /**

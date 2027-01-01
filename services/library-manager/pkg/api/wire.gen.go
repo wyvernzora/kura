@@ -771,7 +771,7 @@ type StageRequestTrash struct {
 	// Companions series:<rel> selectors of files that go with it.
 	Companions []string `json:"companions,omitempty"`
 
-	// Path series:<rel> selector of a file that no episode uses.
+	// Path series:<rel> selector of a file that no episode uses. The file, like its companions, cannot be called meta.json.
 	Path string `json:"path"`
 }
 

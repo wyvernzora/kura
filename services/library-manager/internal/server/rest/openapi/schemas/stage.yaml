@@ -71,7 +71,9 @@ StageRequestTrash:
   properties:
     path:
       type: string
-      description: series:<rel> selector of a file that no episode uses.
+      description: >-
+        series:<rel> selector of a file that no episode uses. The file, like its
+        companions, cannot be called meta.json.
     companions:
       type: array
       description: series:<rel> selectors of files that go with it.

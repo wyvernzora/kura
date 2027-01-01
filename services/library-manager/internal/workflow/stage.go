@@ -682,11 +682,15 @@ func buildTrashLookupSets(model *domainseries.Series) trashLookupSets {
 	return sets
 }
 
-// checkTrashPath enforces the three trash invariants (not active / not
-// staged / not already in stagedTrash) for a single resolved path.
+// checkTrashPath enforces the trash invariants for a single resolved path:
+// not active, not staged, not already in stagedTrash, and not called like the
+// metadata that lies beside it in the trash entry.
 // relPath is used for error messages so the operator sees the wire
 // form they typed.
 func checkTrashPath(absPath, relPath string, sets trashLookupSets) error {
+	if filepath.Base(absPath) == paths.TrashMetaName {
+		return &selector.InvalidPathError{Path: relPath, Reason: "a trash entry keeps its own metadata under this name"}
+	}
 	if ep, isActive := sets.activePaths[absPath]; isActive {
 		return &TrashTargetTrackedError{Path: relPath, Episode: ep, RecordKind: "active"}
 	}

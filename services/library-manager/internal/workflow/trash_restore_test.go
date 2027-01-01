@@ -116,3 +116,82 @@ func TestTrashRestore_RefusesAbsoluteCompanionPath(t *testing.T) {
 		t.Errorf("files changed: %v, want %v", after, before)
 	}
 }
+
+// A restore that cannot finish must not start: every row fails with no file
+// moved.
+func TestTrashRestore_ChecksWholeEntryFirst(t *testing.T) {
+	conflict := func(err error) bool {
+		coded, ok := errors.AsType[errkind.Coded](err)
+		return ok && coded.Kind() == errkind.KindConflict
+	}
+	for _, tt := range []struct {
+		name      string
+		media     string
+		companion string
+		prepare   func(f *applyFixture, inTrash string)
+		want      func(error) bool
+	}{
+		{
+			name: "companion missing in trash", media: "old.mkv", companion: "old.ass",
+			prepare: func(f *applyFixture, inTrash string) {
+				if err := os.Remove(filepath.Join(inTrash, "old.ass")); err != nil {
+					f.t.Fatal(err)
+				}
+			},
+			want: func(err error) bool { return errors.Is(err, os.ErrNotExist) },
+		},
+		{
+			name: "dangling link at the place of a companion", media: "old.mkv", companion: "old.ass",
+			prepare: func(f *applyFixture, _ string) {
+				f.write(filepath.Join(f.series, "Season 1", "other.mkv"), "other")
+				if err := os.Symlink("gone.ass", filepath.Join(f.series, "Season 1", "old.ass")); err != nil {
+					f.t.Fatal(err)
+				}
+			},
+			want: conflict,
+		},
+		{
+			name: "companion missing and the place of the media taken", media: "old.mkv", companion: "old.ass",
+			prepare: func(f *applyFixture, inTrash string) {
+				f.write(filepath.Join(f.series, "Season 1", "old.mkv"), "new")
+				if err := os.Remove(filepath.Join(inTrash, "old.ass")); err != nil {
+					f.t.Fatal(err)
+				}
+			},
+			want: conflict,
+		},
+		{name: "companion named like the metadata", media: "old.mkv", companion: paths.TrashMetaName, want: conflict},
+		{name: "media named like the metadata", media: paths.TrashMetaName, companion: "old.ass", want: conflict},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newApplyFixture(t)
+			id := ulid.Make()
+			inTrash := paths.TrashEntry(f.deps.LibRoot, f.ref, id.String())
+			for _, name := range []string{tt.media, tt.companion} {
+				f.write(filepath.Join(inTrash, name), name)
+			}
+			// The metadata goes last: it is what lies at meta.json.
+			if err := trashfile.Write(f.deps.LibRoot, f.ref, trashfile.Meta{
+				ID: id, TrashedAt: time.Now(),
+				Record: trashfile.Record{
+					Path:       "Season 1/" + tt.media,
+					Companions: []trashfile.Companion{{Path: "Season 1/" + tt.companion}},
+				},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if tt.prepare != nil {
+				tt.prepare(f, inTrash)
+			}
+			before := f.tree()
+
+			_, err := workflow.TrashRestore(context.Background(), f.deps, workflow.TrashRestoreInput{Ref: f.ref, ID: id})
+			if !tt.want(err) {
+				t.Errorf("err = %v", err)
+			}
+			if after := f.tree(); !reflect.DeepEqual(after, before) {
+				t.Errorf("files changed: %v, want %v", after, before)
+			}
+		})
+	}
+}
