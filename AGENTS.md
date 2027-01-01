@@ -388,7 +388,10 @@ bridge's `internal/metrics` exposes `kura_mcp_*` per-tool metrics on
 `services/gateway/web/README.md` for the SPA's structure and commands
 (`make check` = lint + typecheck + test + build).
 
-Two MCP endpoints offer the same tools, as Streamable HTTP:
+Two MCP endpoints offer tools with the same names, as Streamable HTTP. Some
+arguments differ: `list_inbox` takes `nameGlob` and `includeHidden` in v1,
+`name_glob` and `include_hidden` in v2, and v2 takes some lists as
+comma-separated strings.
 
 - `/mcp/v1` is the Go bridge (`cmd/kura-mcp-bridge`, `internal/mcp`), with
   hand-written tools and sessions. It is configured by `gateway.toml`.
@@ -406,8 +409,9 @@ Two MCP endpoints offer the same tools, as Streamable HTTP:
   - It logs one line for each call to stderr (`component` is `mcp-v2`) and
     has no metrics.
   - If it exits, `entrypoint.sh` starts it again after 5 seconds. Caddy, the
-    bridge and `/healthz` do not depend on it. Its memory is limited to
-    160 MiB of the container's.
+    bridge and `/healthz` do not depend on it. Its data segment is limited to
+    160 MiB, so that one huge answer fails. The process uses more in total,
+    and the limit does not protect the container's memory as a whole.
 
 `make check` needs `uv` (version in `.tool-versions`) for the Python part;
 `make mcp-check` runs that part alone. Python packages come from

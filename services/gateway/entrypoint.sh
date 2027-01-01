@@ -14,8 +14,9 @@ kura-mcp-bridge --config /etc/kura/gateway.toml &
 b=$!
 
 # Nothing else depends on /mcp/v2, so its server may end without taking the Pod
-# down. It is started again after a pause. Its memory has a limit (in KiB)
-# because Kubernetes kills the whole container when the container has none left.
+# down. It is started again after a pause. The limit (in KiB) is on its data
+# segment, so that one huge answer fails instead of using up the memory of the
+# container. It bounds neither the whole process nor the container.
 while :; do
 	ulimit -d 163840
 	/opt/kura-mcp/.venv/bin/python /opt/kura-mcp/server.py || true
