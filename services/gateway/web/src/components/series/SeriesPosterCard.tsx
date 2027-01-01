@@ -7,6 +7,7 @@ import { ScanButton } from '@/components/series/ScanButton';
 import { ScanDetailsModal, type ScanDetailsView } from '@/components/series/ScanDetailsModal';
 import { SeriesSettingsModal } from '@/components/series/SeriesSettingsModal';
 import { SeriesStatusCornerPill } from '@/components/series/SeriesStatusCornerPill';
+import { CopyButton } from '@/components/ui/copy-button';
 import { IconBtn } from '@/components/ui/icon-btn';
 import { MaterialIcon } from '@/components/ui/material-icon';
 import { PosterPriorityBadge } from '@/components/ui/poster-priority-badge';
@@ -31,7 +32,7 @@ interface SeriesPosterCardProps {
  * Left column of the series detail layout. Stacks:
  *   - poster art (TVDB image preferred, deterministic SVG fallback)
  *     with status corner pill,
- *   - metadata ref (mono, muted),
+ *   - copyable metadata ref,
  *   - title (h1, Inter 600),
  *   - "Scan now" button + progress + result caption.
  *
@@ -79,7 +80,13 @@ export function SeriesPosterCard({ show, preview = false, className }: SeriesPos
       )}
     >
       <PosterFrame title={title} posterUrl={posterUrl} status={status} tags={show.tags} />
-      <div className="font-mono text-[10px] tracking-[0.4px] text-muted">{show.ref}</div>
+      <CopyButton
+        variant="inline"
+        text={show.ref}
+        label={`Copy series ref ${show.ref}`}
+        what="series ref"
+        className="-my-2.5 w-fit md:-ml-2.5"
+      />
       <h1 className="m-0 font-sans text-[26px] leading-tight font-semibold text-ink tracking-[-0.4px] [word-break:break-word]">
         {title}
       </h1>
