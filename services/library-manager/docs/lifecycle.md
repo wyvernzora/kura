@@ -521,10 +521,15 @@ inspection rather than guesswork. Each trash entry also has a
 is written before the first move, so it does not show that a file moved.
 
 **After a refused apply** (nothing was changed): put the files back and
-apply the same token. Otherwise `reset` the staged entry that needs the
-file, if there is one, `scan`, stage the entry again if it is still
-wanted, and plan. Always scan: without it, planning can return the same
-plan or keep a record of a file that is gone. After the scan, stage a
+apply the same token. Otherwise `reset` each staged entry whose own file
+or companion is listed, `scan`, stage the entry again if it is still
+wanted, and plan. If only the active file of an episode is listed, keep
+its staged replacement: after the scan, the plan adds it. Always scan:
+without it, planning can return the same plan or keep a record of a file
+that is gone. The exception is a file staged as trash that is still
+there, changed or without its companion: reset the entry and stage it
+again without a scan between, because scan can make it the active file
+of its episode, which cannot be staged as trash. After the scan, stage a
 companion left over from a video that is gone as trash. Otherwise the
 next scan attaches it to a new video of the same name. After a crash,
 follow "After a partial apply" instead, also when the next apply fails
