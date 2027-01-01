@@ -1125,10 +1125,10 @@ export type getJobData = {
         /**
          * The jobId returned when the job was started.
          */
-        job: string;
+        jobId: string;
     };
     query?: never;
-    url: '/api/library/v1/jobs/{job}';
+    url: '/api/library/v1/jobs/{jobId}';
 };
 
 export type getJobErrors = {
@@ -1163,10 +1163,10 @@ export type streamJobData = {
         /**
          * The jobId returned when the job was started.
          */
-        job: string;
+        jobId: string;
     };
     query?: never;
-    url: '/api/library/v1/jobs/{job}/stream';
+    url: '/api/library/v1/jobs/{jobId}/stream';
 };
 
 export type streamJobErrors = {

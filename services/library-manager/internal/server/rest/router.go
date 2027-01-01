@@ -80,8 +80,8 @@ func (s *Server) buildRouter() http.Handler {
 	apiMux.HandleFunc("GET /api/library/v1/inbox", s.handleInboxList)
 
 	// jobs
-	apiMux.HandleFunc("GET /api/library/v1/jobs/{job}", s.handleJobStatus)
-	apiMux.HandleFunc("GET /api/library/v1/jobs/{job}/stream", s.handleJobStream)
+	apiMux.HandleFunc("GET /api/library/v1/jobs/{jobId}", s.handleJobStatus)
+	apiMux.HandleFunc("GET /api/library/v1/jobs/{jobId}/stream", s.handleJobStream)
 
 	rootMux := http.NewServeMux()
 	rootMux.HandleFunc("GET /healthz", s.handleHealth)

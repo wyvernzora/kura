@@ -37,7 +37,7 @@ type JobError struct {
 	Data    map[string]any `json:"data,omitempty"`
 }
 
-// StreamJob opens an SSE connection to /api/library/v1/jobs/{job}/stream and
+// StreamJob opens an SSE connection to /api/library/v1/jobs/{jobId}/stream and
 // invokes onEvent for each event until the terminal result/error
 // arrives or ctx cancels. Returns nil after a clean terminal event;
 // returns the wrapped server error for terminal failures.

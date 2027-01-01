@@ -4,7 +4,7 @@ JobId:
     type: string
 
 JobParameter:
-  name: job
+  name: jobId
   in: path
   required: true
   description: The jobId returned when the job was started.
