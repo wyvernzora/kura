@@ -27,9 +27,14 @@ import (
 type fakeInspector struct {
 	infos map[string]media.Info
 	err   error
+	// probe, when set, replaces the canned results.
+	probe func(ctx context.Context, path string) (media.Info, error)
 }
 
-func (f *fakeInspector) Inspect(_ context.Context, path string) (media.Info, error) {
+func (f *fakeInspector) Inspect(ctx context.Context, path string) (media.Info, error) {
+	if f.probe != nil {
+		return f.probe(ctx, path)
+	}
 	if f.err != nil {
 		return media.Info{}, f.err
 	}
