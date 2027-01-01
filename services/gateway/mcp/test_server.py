@@ -164,6 +164,14 @@ async def test_follows_a_changed_contract_and_keeps_the_last_good_one(origin):
             assert await catalog(url) == now
 
 
+async def test_goes_on_after_a_contract_without_a_description(origin):
+    async with serving(origin) as url:
+        await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_stock"})
+        for description, name in (None, "count_stock"), ("New.", "weigh_stock"):
+            origin.answers["/stock.json"] = 200, contract(description, **{name: ("get", "/stock", {})})
+            await eventually(lambda name=name: catalog(url), {"get_fruit", "order_fruit", name})
+
+
 async def test_describes_the_operations(origin, call):
     async with serving(origin) as url:
         await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_stock"})

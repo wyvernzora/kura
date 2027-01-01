@@ -119,7 +119,7 @@ async def load(server, tools, client, apis, loaded):
             if name not in loaded or loaded[name][0] != response.content:
                 contract = response.json()
                 provider = OpenAPIProvider(contract, client, mcp_component_fn=shape, forward_client_headers=False)
-                loaded[name] = response.content, provider, contract["info"].get("description", "")
+                loaded[name] = response.content, provider, contract["info"].get("description") or ""
                 log("INFO", "contract loaded", api=name)
         except Exception as error:  # noqa: BLE001 - whatever is wrong with it, the others go on
             log("WARN", "contract not loaded", api=name, error=f"{type(error).__name__}: {error}"[:500])
