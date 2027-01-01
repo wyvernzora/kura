@@ -6,6 +6,7 @@
 package fsop
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -32,9 +33,7 @@ func SafeMoveFile(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o775); err != nil {
 		return err
 	}
-	if _, err := os.Lstat(to); err == nil {
-		return fmt.Errorf("fsop: target %q already exists", to)
-	} else if !errors.Is(err, os.ErrNotExist) {
+	if err := refuseExisting(to); err != nil {
 		return err
 	}
 	info, err := os.Lstat(from)
@@ -56,6 +55,18 @@ func SafeMoveFile(from, to string) error {
 	return nil
 }
 
+func refuseExisting(to string) error {
+	if _, err := os.Lstat(to); err == nil {
+		return fmt.Errorf("fsop: target %q already exists", to)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// copyThenRemove gives the file its final name only when the copy is complete,
+// so a killed process never leaves a cut-off file under that name. Until then
+// the name is random: a call removes only the temporary file it created itself.
 func copyThenRemove(from, to string, info os.FileInfo) error {
 	src, err := os.Open(from)
 	if err != nil {
@@ -69,36 +80,37 @@ func copyThenRemove(from, to string, info os.FileInfo) error {
 	if !os.SameFile(info, openedInfo) {
 		return fmt.Errorf("fsop: source changed while moving %q", from)
 	}
-	dst, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode())
+	tmp := filepath.Join(filepath.Dir(to), ".kura-copy-"+rand.Text()+".partial")
+	dst, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode())
 	if err != nil {
 		return err
 	}
+	// After the rename there is nothing left to remove.
+	defer func() { _ = os.Remove(tmp) }()
+	defer dst.Close()
 	if _, err := io.Copy(dst, src); err != nil {
-		_ = dst.Close()
-		_ = os.Remove(to)
 		return err
 	}
 	if err := dst.Sync(); err != nil {
-		_ = dst.Close()
-		_ = os.Remove(to)
+		return err
+	}
+	dstInfo, err := dst.Stat()
+	if err != nil {
 		return err
 	}
 	if err := dst.Close(); err != nil {
-		_ = os.Remove(to)
 		return err
 	}
 	// mtime preservation is a scan convenience, not a safety property.
-	_ = os.Chtimes(to, info.ModTime(), info.ModTime())
-	dstInfo, err := os.Lstat(to)
-	if err != nil {
-		_ = os.Remove(to)
+	_ = os.Chtimes(tmp, info.ModTime(), info.ModTime())
+	_ = normalizeMovedFile(tmp, dstInfo)
+	// The copy can take minutes, and a rename would overwrite.
+	if err := refuseExisting(to); err != nil {
 		return err
 	}
-	if !dstInfo.Mode().IsRegular() {
-		_ = os.Remove(to)
-		return fmt.Errorf("fsop: destination changed while moving %q", to)
+	if err := os.Rename(tmp, to); err != nil {
+		return err
 	}
-	_ = normalizeMovedFile(to, dstInfo)
 	bestEffortSyncParent(to)
 	if err := os.Remove(from); err != nil {
 		return err
