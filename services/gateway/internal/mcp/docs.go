@@ -61,8 +61,7 @@ const docGetSeries = `Get one series with its seasons, episodes, and media state
 
 Use the episodes selector (for example S01 or S01E03-E05) to narrow large
 series; a response that would exceed the budget is refused with the budget in
-its data rather than truncated into invalid JSON, and truncatedRanges in a
-successful response can be passed straight back as episodes.
+its data rather than truncated into invalid JSON.
 
 Returns the agent-facing view: ref, titles, tags, artwork, seasons, per-episode
 state, active and staged media, and staged trash and extras. Host-side fields —

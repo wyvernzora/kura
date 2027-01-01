@@ -577,9 +577,6 @@ export interface Show {
   isAiring?: boolean;
   artwork?: ArtworkShow;
   seasons: SeasonShow[];
-  truncated?: boolean;
-  truncatedRanges?: string[];
-  truncationHint?: string;
   stagedTrash?: TrashItemShow[];
   stagedExtras?: ExtraItemShow[];
 }

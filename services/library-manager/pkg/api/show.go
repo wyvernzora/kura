@@ -24,14 +24,11 @@ type Show struct {
 	Status         ListStatus    `json:"status"`
 	// IsAiring mirrors ListRow.IsAiring — observed-airing flag
 	// independent of Status.
-	IsAiring        bool            `json:"isAiring,omitempty"`
-	Artwork         *ArtworkShow    `json:"artwork,omitempty"`
-	Seasons         []SeasonShow    `json:"seasons"`
-	Truncated       bool            `json:"truncated,omitempty"`
-	TruncatedRanges []string        `json:"truncatedRanges,omitempty"`
-	TruncationHint  string          `json:"truncationHint,omitempty"`
-	StagedTrash     []TrashItemShow `json:"stagedTrash,omitempty"`
-	StagedExtras    []ExtraItemShow `json:"stagedExtras,omitempty"`
+	IsAiring     bool            `json:"isAiring,omitempty"`
+	Artwork      *ArtworkShow    `json:"artwork,omitempty"`
+	Seasons      []SeasonShow    `json:"seasons"`
+	StagedTrash  []TrashItemShow `json:"stagedTrash,omitempty"`
+	StagedExtras []ExtraItemShow `json:"stagedExtras,omitempty"`
 }
 
 // TrashItemShow is one stagedTrash entry queued for removal at the next
