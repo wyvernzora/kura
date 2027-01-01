@@ -2,21 +2,6 @@ package api
 
 import "time"
 
-// MatchStatus is the closed set of release match states.
-type MatchStatus string
-
-const (
-	MatchStatusUnmatched  MatchStatus = "unmatched"
-	MatchStatusMatched    MatchStatus = "matched"
-	MatchStatusSuppressed MatchStatus = "suppressed"
-	MatchStatusExhausted  MatchStatus = "exhausted"
-	// MatchStatusDead marks a release whose torrent proved undownloadable.
-	// It is a terminal curation state, not a queue state: the matcher never
-	// submits it, list/claim paths already exclude it by status, and there
-	// is no transition back in v1.
-	MatchStatusDead MatchStatus = "dead"
-)
-
 // SetStatusRequest is the PUT /api/releases/v1/{infohash}/status body.
 //
 // Reason is optional and is recorded to match_events, the existing audit
@@ -28,33 +13,6 @@ type SetStatusRequest struct {
 	Status MatchStatus `json:"status"`
 	Ref    string      `json:"ref,omitempty"`
 	Reason string      `json:"reason,omitempty"`
-}
-
-// ReleaseItem is one row of GET /api/releases/v1.
-//
-// SizeBytes and Confidence are pointers because both columns are nullable and
-// the distinction matters: a release with no recorded size is not a release of
-// size zero, and an unscored match is not a match scored 0.0. The pre-migration
-// list query coerced both with COALESCE(..., 0) and lost that.
-//
-// MatchStatus is always populated: the list is no longer matched-only, so a row
-// has to say which state it is in.
-type ReleaseItem struct {
-	Infohash    string      `json:"infohash"`
-	Ref         string      `json:"ref"`
-	Title       string      `json:"title"`
-	SizeBytes   *int64      `json:"sizeBytes"`
-	PublishedAt time.Time   `json:"publishedAt"`
-	Confidence  *float64    `json:"confidence"`
-	Sources     []string    `json:"sources"`
-	MatchStatus MatchStatus `json:"matchStatus"`
-}
-
-// ReleaseList is the GET /api/releases/v1 response. Items is never null.
-// NextCursor is omitted when there is no next page.
-type ReleaseList struct {
-	Items      []ReleaseItem `json:"items"`
-	NextCursor *string       `json:"nextCursor,omitempty"`
 }
 
 // ReleaseDetail is the GET /api/releases/v1/{infohash} response.

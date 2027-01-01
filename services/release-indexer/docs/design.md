@@ -179,6 +179,12 @@ the binary embeds it. It is not committed; `make gen-openapi` builds it alone. A
 binary built without it logs a warning at startup and answers the route with
 `503 server_not_ready`. Everything else works.
 
+The Go wire types of these routes, `pkg/api/wire.gen.go`, are generated from the
+full contract. To change one, edit the YAML first, run `make gen-types`, and then
+change the handler; `make check-gen` fails when the committed file is stale. The
+types do not check status codes, which optional fields appear, or error kinds.
+The contract tests cover those.
+
 ## Source scheduling
 
 Enabled sources run once after the HTTP listener binds and then on their configured

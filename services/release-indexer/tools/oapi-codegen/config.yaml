@@ -1,0 +1,15 @@
+# Settings for the Go wire types in pkg/api/wire.gen.go. Run `make gen-types`.
+package: api
+output: pkg/api/wire.gen.go
+generate:
+  models: true
+output-options:
+  skip-prune: true
+  skip-enum-validate: true
+  prefer-skip-optional-pointer: true
+  name-normalizer: ToCamelCaseWithInitialisms
+  type-mapping:
+    number:
+      default: {type: float64}
+  overlay:
+    path: tools/oapi-codegen/overlay.yaml

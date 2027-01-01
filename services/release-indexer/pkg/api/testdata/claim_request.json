@@ -1,4 +1,4 @@
 {
-  "limit": 10,
-  "leaseSeconds": 300
+  "leaseSeconds": 300,
+  "limit": 10
 }

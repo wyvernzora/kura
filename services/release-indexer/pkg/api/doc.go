@@ -10,6 +10,9 @@
 // Field naming follows the suite convention: camelCase JSON, `Bytes` suffix on
 // byte counts, `...At` on timestamps, `Id` suffix on identifiers, and explicit
 // null for nullable database facts rather than a zero-value coercion.
+//
+// wire.gen.go is generated from the OpenAPI contract; run `make gen-types`
+// after changing the contract.
 package api
 
 // Health is the GET /healthz body. The gateway's health fan-out calls this
