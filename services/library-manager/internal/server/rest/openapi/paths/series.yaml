@@ -62,7 +62,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/series.yaml#/SeriesList"
+            $ref: "../schemas/series.yaml#/ListResult"
     "304":
       $ref: "../schemas/caching.yaml#/NotModified"
     "400":
@@ -70,13 +70,13 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "422":
       description: A malformed tag (invalid_tag) or cursor (invalid_cursor).
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"
     "503":
@@ -84,7 +84,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
 
 post:
   operationId: add_series
@@ -115,13 +115,13 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "409":
       description: The directory exists already, or the library tracks this ref (conflict).
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "422":
       $ref: "../schemas/errors.yaml#/UnsupportedProvider"
     "500":

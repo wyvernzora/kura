@@ -25,7 +25,7 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "404":
       description: >-
         The library does not track this ref, or the source of a staged extra
@@ -33,7 +33,7 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "409":
       $ref: "../schemas/errors.yaml#/SeriesHeld"
     "500":

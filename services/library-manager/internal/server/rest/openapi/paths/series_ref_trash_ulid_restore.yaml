@@ -25,7 +25,7 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "404":
       description: >-
         The library does not track this ref, the series has no such entry, or one
@@ -34,7 +34,7 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "409":
       description: >-
         Another operation holds the series (busy), or a file is in the way
@@ -45,6 +45,6 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"

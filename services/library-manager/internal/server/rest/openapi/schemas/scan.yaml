@@ -42,48 +42,12 @@ ScanResult:
     synced:
       type: array
       items:
-        type: object
-        required: [status, episode, source, path, companions]
-        properties:
-          status:
-            type: string
-            enum: [added, updated, unchanged, removed]
-          episode:
-            $ref: "series.yaml#/EpisodeRef"
-          source:
-            type: string
-          resolution:
-            type: string
-            description: Width and height in pixels, for example 1920x1080.
-          path:
-            type: string
-            description: series:<rel> selector.
-          companions:
-            type: array
-            description: series:<rel> selectors.
-            items:
-              type: string
+        $ref: "#/ScannedEpisode"
     skipped:
       type: array
       description: Files and directories the scan ignored.
       items:
-        type: object
-        required: [path, code, reason]
-        properties:
-          path:
-            type: string
-            description: series:<rel> selector.
-          code:
-            type: string
-          reason:
-            type: string
-          source:
-            type: string
-          resolution:
-            type: string
-          sizeBytes:
-            type: integer
-            format: int64
+        $ref: "#/ScanSkip"
     orphanSlots:
       type: array
       nullable: true
@@ -92,6 +56,51 @@ ScanResult:
         media. The file itself may be gone. null when there are none.
       items:
         $ref: "series.yaml#/EpisodeRef"
+
+ScannedEpisode:
+  type: object
+  required: [status, episode, source, path, companions]
+  properties:
+    status:
+      $ref: "#/ScanStatus"
+    episode:
+      $ref: "series.yaml#/EpisodeRef"
+    source:
+      type: string
+    resolution:
+      type: string
+      description: Width and height in pixels, for example 1920x1080.
+    path:
+      type: string
+      description: series:<rel> selector.
+    companions:
+      type: array
+      description: series:<rel> selectors.
+      items:
+        type: string
+
+ScanSkip:
+  type: object
+  required: [path, code, reason]
+  properties:
+    path:
+      type: string
+      description: series:<rel> selector.
+    code:
+      type: string
+    reason:
+      type: string
+    source:
+      type: string
+    resolution:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+
+ScanStatus:
+  type: string
+  enum: [added, updated, unchanged, removed]
 
 ScanAllResult:
   type: object
@@ -107,12 +116,15 @@ ScanAllResult:
     failures:
       type: array
       items:
-        type: object
-        required: [directory, kind, message]
-        properties:
-          directory:
-            type: string
-          kind:
-            type: string
-          message:
-            type: string
+        $ref: "#/ScanAllFailure"
+
+ScanAllFailure:
+  type: object
+  required: [directory, kind, message]
+  properties:
+    directory:
+      type: string
+    kind:
+      type: string
+    message:
+      type: string

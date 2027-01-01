@@ -27,13 +27,13 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "404":
       description: The directory does not exist.
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "409":
       description: >-
         The directory is already tracked, or the ref belongs to another one
@@ -41,7 +41,7 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "422":
       $ref: "../schemas/errors.yaml#/UnsupportedProvider"
     "500":

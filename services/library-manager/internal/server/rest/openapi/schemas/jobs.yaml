@@ -17,14 +17,14 @@ BadJobId:
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
 JobNotFound:
   description: No such job, or it is no longer kept.
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
 SeriesJobRunning:
   description: >-
@@ -38,7 +38,7 @@ SeriesJobRunning:
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
 LibraryJobRunning:
   description: >-
@@ -47,7 +47,7 @@ LibraryJobRunning:
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
 Accepted:
   description: The job to poll with get_job.
@@ -82,7 +82,7 @@ JobKind:
   type: string
   enum: [scan, scan_all, stage, reconcile_apply, reindex]
 
-Job:
+JobStatus:
   type: object
   required: [jobId, kind, state, startedAt]
   properties:
@@ -104,22 +104,7 @@ Job:
       format: date-time
       description: Present once the job has finished.
     progress:
-      type: object
-      description: The latest progress report.
-      required: [phase, status, current, total]
-      properties:
-        phase:
-          type: string
-        status:
-          type: string
-          enum: [start, update, success, failure]
-        message:
-          type: string
-        current:
-          type: integer
-        total:
-          type: integer
-          description: -1 when unknown.
+      $ref: "#/JobProgress"
     result:
       description: Outcome of a succeeded job. Its shape depends on kind.
       anyOf:
@@ -129,22 +114,43 @@ Job:
         - $ref: "reconcile.yaml#/ApplyResult"
         - $ref: "#/ReindexResult"
     error:
-      type: object
+      $ref: "#/JobError"
+
+JobProgress:
+  type: object
+  description: The latest progress report.
+  required: [phase, status, current, total]
+  properties:
+    phase:
+      type: string
+    status:
+      type: string
+      enum: [start, update, success, failure]
+    message:
+      type: string
+    current:
+      type: integer
+    total:
+      type: integer
+      description: -1 when unknown.
+
+JobError:
+  type: object
+  description: >-
+    Why the job failed. Unlike the error envelope it has no category.
+  required: [kind, message]
+  properties:
+    kind:
+      type: string
       description: >-
-        Why the job failed. Unlike the error envelope it has no category.
-      required: [kind, message]
-      properties:
-        kind:
-          type: string
-          description: >-
-            Stable error code, for example stale_snapshot, plan_applied,
-            not_found, busy, apply_step_failed or internal.
-        message:
-          type: string
-        data:
-          type: object
-          description: Details that depend on kind.
-          additionalProperties: true
+        Stable error code, for example stale_snapshot, plan_applied,
+        not_found, busy, apply_step_failed or internal.
+    message:
+      type: string
+    data:
+      type: object
+      description: Details that depend on kind.
+      additionalProperties: true
 
 ReindexResult:
   type: object

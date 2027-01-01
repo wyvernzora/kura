@@ -17,7 +17,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/jobs.yaml#/Job"
+            $ref: "../schemas/jobs.yaml#/JobStatus"
     "400":
       $ref: "../schemas/jobs.yaml#/BadJobId"
     "404":

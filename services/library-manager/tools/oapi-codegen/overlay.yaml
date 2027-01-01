@@ -11,86 +11,16 @@ actions:
   - target: $.components['parameters','headers','responses']
     remove: true
 
-  # Type names.
-  - target: $.components.schemas.SeriesList
-    update: {x-go-name: ListResult}
-  - target: $.components.schemas.SeriesRow
-    update: {x-go-name: ListRow}
-  - target: $.components.schemas.SeriesStatus
-    update: {x-go-name: ListStatus}
-  - target: $.components.schemas.Series
-    update: {x-go-name: Show}
-  - target: $.components.schemas.Season
-    update: {x-go-name: SeasonShow}
-  - target: $.components.schemas.Episode
-    update: {x-go-name: EpisodeShow}
-  - target: $.components.schemas.Media
-    update: {x-go-name: MediaShow}
-  - target: $.components.schemas.Companion
-    update: {x-go-name: CompanionShow}
+  # Go names that would mislead in the contract: staged trash is not in the trash
+  # yet, and more than episodes have a status.
   - target: $.components.schemas.StagedTrash
     update: {x-go-name: TrashItemShow}
   - target: $.components.schemas.StagedExtra
     update: {x-go-name: ExtraItemShow}
-  - target: $.components.schemas.PlanChange
-    update: {x-go-name: ReconcileChange}
-  - target: $.components.schemas.PlanMove
-    update: {x-go-name: ReconcileMove}
-  - target: $.components.schemas.PlanTrash
-    update: {x-go-name: ReconcileTrashChange}
-  - target: $.components.schemas.PlanExtra
-    update: {x-go-name: ReconcileExtraChange}
-  - target: $.components.schemas.Job
-    update: {x-go-name: JobStatus}
-  - target: $.components.schemas.Error
-    update: {x-go-name: ErrorEnvelope}
-
-  # Names of types the contract defines in place.
-  - target: $.components.schemas.Series.properties.artwork
-    update: {x-go-type-name: ArtworkShow}
-  - target: $.components.schemas.Series.properties.artwork.properties.poster
-    update: {x-go-type-name: PosterShow}
-  - target: $.components.schemas.Season.properties.summary
-    update: {x-go-type-name: SeasonSummary}
-  - target: $.components.schemas.Episode.properties.status
-    update: {x-go-type-name: Status}
-  - target: $.components.schemas.ReconcilePlan.properties.plan
-    update: {x-go-type-name: ReconcilePlanDetail}
-  - target: $.components.schemas.PlanChange.properties.replaced
-    update: {x-go-type-name: ReconcileReplaced}
-  - target: $.components.schemas.ScanResult.properties.synced.items
-    update: {x-go-type-name: ScannedEpisode}
-  - target: $.components.schemas.ScanResult.properties.synced.items.properties.status
-    update: {x-go-type-name: ScanStatus}
-  - target: $.components.schemas.ScanResult.properties.skipped.items
-    update: {x-go-type-name: ScanSkip}
-  - target: $.components.schemas.ScanAllResult.properties.failures.items
-    update: {x-go-type-name: ScanAllFailure}
-  - target: $.components.schemas.StageResult.properties.episodes.items
-    update: {x-go-type-name: StageEpisodeResult}
-  - target: $.components.schemas.StageResult.properties.trash.items
-    update: {x-go-type-name: StageTrashResult}
-  - target: $.components.schemas.StageResult.properties.extras.items
-    update: {x-go-type-name: StageExtraResult}
-  - target: $.components.schemas.StageResult.properties.skipped.items
-    update: {x-go-type-name: StageSkip}
-  - target: $.components.schemas.Job.properties.progress
-    update: {x-go-type-name: JobProgress}
-  - target: $.components.schemas.Job.properties.error
-    update: {x-go-type-name: JobError}
-
-  # Field names. A field takes the x-go-name of the schema it refers to, so the
-  # fields that refer to a renamed schema need their own name back.
-  - target: $.components.schemas['Series','SeriesRow'].properties.status
+  - target: $.components.schemas.EpisodeStatus
     update: {x-go-name: Status}
-  - target: $.components.schemas.Episode.properties.active
-    update: {x-go-name: Active}
-  - target: $.components.schemas.Episode.properties.staged
-    update: {x-go-name: Staged}
-  - target: $.components.schemas.StageResult.properties.episodes.items.properties.record
-    update: {x-go-name: Record}
-  - target: $.components.schemas['ResetResult','ResetRecord'].properties.record
-    update: {x-go-name: Record}
+
+  # The generator writes StepIds.
   - target: $.components.schemas..stepIds
     update: {x-go-name: StepIDs}
 
@@ -104,11 +34,11 @@ actions:
       x-go-type: refs.Episode
       x-go-type-import: &refs
         path: github.com/wyvernzora/kura/services/library-manager/pkg/api/refs
-  - target: $.components.schemas['Series','SeriesRow','AddResult','Candidate','SeriesTags','TrashSeriesEntry'].properties.ref
+  - target: $.components.schemas['Show','ListRow','AddResult','Candidate','SeriesTags','TrashSeriesEntry'].properties.ref
     update: {x-go-type: refs.Metadata, x-go-type-import: *refs}
-  - target: $.components.schemas['Series','AddResult','RecoverReconcile','TrashSeriesEntry','TrashSeriesEmpty','TrashEmptyFailure'].properties.directory
+  - target: $.components.schemas['Show','AddResult','RecoverReconcile','TrashSeriesEntry','TrashSeriesEmpty','TrashEmptyFailure'].properties.directory
     update: {x-go-type: refs.Series, x-go-type-import: *refs}
-  - target: $.components.schemas.ReconcilePlan.properties.plan.properties.series
+  - target: $.components.schemas.ReconcilePlanDetail.properties.series
     update: {x-go-type: refs.Series, x-go-type-import: *refs}
   - target: $.components.schemas.RecoverReconcile.properties.priorHolder
     update:
@@ -116,32 +46,36 @@ actions:
       x-go-type-import: {path: github.com/wyvernzora/kura/services/library-manager/internal/coord}
 
   # Values the service already holds as text.
-  - target: $.components.schemas['Media','Companion','StagedTrash','StagedExtra','InboxEntry'].properties['modifiedAt','addedAt']
+  - target: $.components.schemas['MediaShow','CompanionShow','StagedTrash','StagedExtra','InboxEntry'].properties['modifiedAt','addedAt']
     update: {x-go-type: string}
   - target: $.components.schemas.InboxEntry.properties.kind
     update: {x-go-type: string}
-  - target: $.components.schemas.Job.properties['startedAt','endedAt','state']
+  - target: $.components.schemas.JobStatus.properties['startedAt','endedAt','state']
     update: {x-go-type: string}
-  - target: $.components.schemas.Job.properties.progress.properties.status
+  - target: $.components.schemas.JobProgress.properties.status
     update: {x-go-type: string}
   - target: $.components.schemas.JobKind
     update: {x-go-type: string}
-  - target: $.components.schemas.Error.properties.category
+  - target: $.components.schemas.ErrorEnvelope.properties.category
     update: {x-go-type: string}
-  - target: $.components.schemas.PlanChange.properties.kind
+  - target: $.components.schemas.ReconcileChange.properties.kind
     update: {x-go-type: string}
-  - target: $.components.schemas.StageResult.properties.episodes.items.properties.status
+  - target: $.components.schemas.StageEpisodeResult.properties.status
     update: {x-go-type: string}
   # A union type would need the generator's runtime package.
-  - target: $.components.schemas.Job.properties.result
+  - target: $.components.schemas.JobStatus.properties.result
     update:
       x-go-type: json.RawMessage
       x-go-type-import: {path: encoding/json}
 
   # Optional objects and times are pointers, other optional fields are not.
-  - target: $.components.schemas.Series.properties.artwork
+  - target: $.components.schemas.Show.properties.artwork
     update: &pointer {x-go-type-skip-optional-pointer: false}
-  - target: $.components.schemas.Episode.properties['active','staged']
+  - target: $.components.schemas.ArtworkShow.properties.poster
+    update: *pointer
+  - target: $.components.schemas.EpisodeShow.properties['active','staged']
+    update: *pointer
+  - target: $.components.schemas.JobStatus.properties['progress','error']
     update: *pointer
   - target: $.components.schemas.ResetResult.properties.record
     update: *pointer
@@ -149,7 +83,5 @@ actions:
     update: *pointer
   - target: $.components.schemas.ReconcilePlan.properties.createdAt
     update: *pointer
-  - target: $.components.schemas['PlanChange','PlanTrash'].properties.modifiedAt
-    update: *pointer
-  - target: $.components.schemas.PlanChange.properties.replaced.properties.modifiedAt
+  - target: $.components.schemas['ReconcileChange','ReconcileTrashChange','ReconcileReplaced'].properties['modifiedAt','replaced']
     update: *pointer

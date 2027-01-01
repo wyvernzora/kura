@@ -28,7 +28,7 @@ ResetResult:
   type: object
   properties:
     record:
-      $ref: "media.yaml#/Media"
+      $ref: "media.yaml#/MediaShow"
     records:
       type: array
       description: What was dropped with all.
@@ -52,4 +52,4 @@ ResetRecord:
     episode:
       $ref: "series.yaml#/EpisodeRef"
     record:
-      $ref: "media.yaml#/Media"
+      $ref: "media.yaml#/MediaShow"

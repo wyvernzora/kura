@@ -14,16 +14,16 @@ SeriesNotFound:
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
-SeriesList:
+ListResult:
   type: object
   required: [items]
   properties:
     items:
       type: array
       items:
-        $ref: "#/SeriesRow"
+        $ref: "#/ListRow"
     nextCursor:
       type: string
       description: Present when more rows follow.
@@ -33,7 +33,7 @@ SeriesList:
         True when the membership or order of the filtered list changed since
         the cursor was issued. Changed row content does not count.
 
-SeriesRow:
+ListRow:
   type: object
   description: >-
     One series. Counts exclude specials, and episodes that have not aired
@@ -41,7 +41,7 @@ SeriesRow:
   required: [status, title, seasonsAvailable, seasonCount, episodesAvailable, episodeCount]
   properties:
     status:
-      $ref: "#/SeriesStatus"
+      $ref: "#/ListStatus"
     isAiring:
       type: boolean
       description: Omitted when false.
@@ -96,7 +96,7 @@ SeriesRow:
       type: string
       description: Why the row could not be computed, when status is error.
 
-SeriesStatus:
+ListStatus:
   type: string
   description: >-
     complete: every aired regular episode has active or staged media.
@@ -105,7 +105,7 @@ SeriesStatus:
     not be read. untracked: a directory Kura does not manage.
   enum: [complete, incomplete, error, untracked]
 
-Series:
+Show:
   type: object
   required: [ref, directory, root, preferredTitle, status, seasons]
   properties:
@@ -132,27 +132,16 @@ Series:
       items:
         type: string
     status:
-      $ref: "#/SeriesStatus"
+      $ref: "#/ListStatus"
     isAiring:
       type: boolean
       description: Omitted when false.
     artwork:
-      type: object
-      properties:
-        poster:
-          type: object
-          required: [url]
-          properties:
-            url:
-              type: string
-            thumbnailUrl:
-              type: string
-            language:
-              type: string
+      $ref: "#/ArtworkShow"
     seasons:
       type: array
       items:
-        $ref: "#/Season"
+        $ref: "#/SeasonShow"
     stagedTrash:
       type: array
       description: Files the next reconcile moves to trash.
@@ -164,7 +153,24 @@ Series:
       items:
         $ref: "#/StagedExtra"
 
-Season:
+ArtworkShow:
+  type: object
+  properties:
+    poster:
+      $ref: "#/PosterShow"
+
+PosterShow:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+    thumbnailUrl:
+      type: string
+    language:
+      type: string
+
+SeasonShow:
   type: object
   required: [number, summary]
   properties:
@@ -172,27 +178,30 @@ Season:
       type: integer
       description: Season number. 0 holds specials.
     summary:
-      type: object
-      description: Counts over the episodes that passed the filters.
-      required: [episodeCount, present, missing, staged, pending]
-      properties:
-        episodeCount:
-          type: integer
-        present:
-          type: integer
-        missing:
-          type: integer
-        staged:
-          type: integer
-        pending:
-          type: integer
+      $ref: "#/SeasonSummary"
     episodes:
       type: array
       description: Omitted when no episode passed the filters.
       items:
-        $ref: "#/Episode"
+        $ref: "#/EpisodeShow"
 
-Episode:
+SeasonSummary:
+  type: object
+  description: Counts over the episodes that passed the filters.
+  required: [episodeCount, present, missing, staged, pending]
+  properties:
+    episodeCount:
+      type: integer
+    present:
+      type: integer
+    missing:
+      type: integer
+    staged:
+      type: integer
+    pending:
+      type: integer
+
+EpisodeShow:
   type: object
   required: [episode, status]
   properties:
@@ -202,20 +211,23 @@ Episode:
       type: string
       description: Air date, YYYY-MM-DD.
     status:
-      type: string
-      description: >-
-        pending: not aired and no media. missing: aired and no media.
-        present: has active media. staged: has media waiting for a
-        reconcile.
-      enum: [pending, missing, present, staged]
+      $ref: "#/EpisodeStatus"
     preferredTitle:
       type: string
     canonicalTitle:
       type: string
     active:
-      $ref: "media.yaml#/Media"
+      $ref: "media.yaml#/MediaShow"
     staged:
-      $ref: "media.yaml#/Media"
+      $ref: "media.yaml#/MediaShow"
+
+EpisodeStatus:
+  type: string
+  description: >-
+    pending: not aired and no media. missing: aired and no media.
+    present: has active media. staged: has media waiting for a
+    reconcile.
+  enum: [pending, missing, present, staged]
 
 EpisodeRef:
   type: string
@@ -244,7 +256,7 @@ StagedTrash:
     companions:
       type: array
       items:
-        $ref: "media.yaml#/Companion"
+        $ref: "media.yaml#/CompanionShow"
 
 StagedExtra:
   type: object

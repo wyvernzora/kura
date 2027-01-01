@@ -1,4 +1,4 @@
-Error:
+ErrorEnvelope:
   type: object
   required: [kind, category, message]
   properties:
@@ -20,7 +20,7 @@ InternalError:
   content:
     application/json:
       schema:
-        $ref: "#/Error"
+        $ref: "#/ErrorEnvelope"
 
 ProviderFailure:
   description: >-
@@ -29,21 +29,21 @@ ProviderFailure:
   content:
     application/json:
       schema:
-        $ref: "#/Error"
+        $ref: "#/ErrorEnvelope"
 
 UnsupportedProvider:
   description: The ref names a provider the server does not use (unsupported_provider).
   content:
     application/json:
       schema:
-        $ref: "#/Error"
+        $ref: "#/ErrorEnvelope"
 
 BadSeriesRequest:
   description: A malformed ref or request body.
   content:
     application/json:
       schema:
-        $ref: "#/Error"
+        $ref: "#/ErrorEnvelope"
 
 SeriesHeld:
   description: >-
@@ -53,4 +53,4 @@ SeriesHeld:
   content:
     application/json:
       schema:
-        $ref: "#/Error"
+        $ref: "#/ErrorEnvelope"

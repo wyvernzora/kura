@@ -70,7 +70,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/series.yaml#/Series"
+            $ref: "../schemas/series.yaml#/Show"
     "304":
       $ref: "../schemas/caching.yaml#/NotModified"
     "400":
@@ -78,7 +78,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "404":
       description: >-
         Only without preview: the library does not track this ref, or the
@@ -87,13 +87,13 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "422":
       description: preview was requested for an unsupported provider (unsupported_provider).
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "500":
       description: >-
         Internal failure. With preview this includes every provider failure,
@@ -101,4 +101,4 @@ get:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"

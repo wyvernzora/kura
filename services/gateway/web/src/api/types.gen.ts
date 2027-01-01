@@ -98,22 +98,6 @@ export const StatusPresent: Status = 'present';
  */
 export const StatusStaged: Status = 'staged';
 /**
- * Defines values for ScanStatus.
- */
-export const ScanStatusAdded: ScanStatus = 'added';
-/**
- * Defines values for ScanStatus.
- */
-export const ScanStatusRemoved: ScanStatus = 'removed';
-/**
- * Defines values for ScanStatus.
- */
-export const ScanStatusUnchanged: ScanStatus = 'unchanged';
-/**
- * Defines values for ScanStatus.
- */
-export const ScanStatusUpdated: ScanStatus = 'updated';
-/**
  * Defines values for ListStatus.
  */
 export const ListStatusComplete: ListStatus = 'complete';
@@ -129,6 +113,22 @@ export const ListStatusIncomplete: ListStatus = 'incomplete';
  * Defines values for ListStatus.
  */
 export const ListStatusUntracked: ListStatus = 'untracked';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusAdded: ScanStatus = 'added';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusRemoved: ScanStatus = 'removed';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusUnchanged: ScanStatus = 'unchanged';
+/**
+ * Defines values for ScanStatus.
+ */
+export const ScanStatusUpdated: ScanStatus = 'updated';
 /**
  * AddRequest defines model for AddRequest.
  */
@@ -171,6 +171,12 @@ export interface ApplyRequest {
   token: string;
 }
 /**
+ * ArtworkShow defines model for ArtworkShow.
+ */
+export interface ArtworkShow {
+  poster?: PosterShow;
+}
+/**
  * Candidate defines model for Candidate.
  */
 export interface Candidate {
@@ -196,7 +202,7 @@ export interface Candidate {
   year?: number /* int */;
 }
 /**
- * CompanionShow defines model for Companion.
+ * CompanionShow defines model for CompanionShow.
  */
 export interface CompanionShow {
   label?: string;
@@ -210,7 +216,12 @@ export interface CompanionShow {
   sizeBytes: number /* int64 */;
 }
 /**
- * EpisodeShow defines model for Episode.
+ * EpisodeRef Season and episode number. Season 0 holds specials.
+ * Example: S01E0001
+ */
+export type EpisodeRef = string;
+/**
+ * EpisodeShow defines model for EpisodeShow.
  */
 export interface EpisodeShow {
   active?: MediaShow;
@@ -236,12 +247,7 @@ export interface EpisodeShow {
  */
 export type Status = 'pending' | 'missing' | 'present' | 'staged';
 /**
- * EpisodeRef Season and episode number. Season 0 holds specials.
- * Example: S01E0001
- */
-export type EpisodeRef = string;
-/**
- * ErrorEnvelope defines model for Error.
+ * ErrorEnvelope defines model for ErrorEnvelope.
  */
 export interface ErrorEnvelope {
   category: string;
@@ -340,7 +346,57 @@ export interface InboxList {
   truncated?: boolean;
 }
 /**
- * JobStatus defines model for Job.
+ * JobAccepted defines model for JobAccepted.
+ */
+export interface JobAccepted {
+  /**
+   * JobID Pass it to get_job.
+   */
+  jobId: string;
+  kind: JobKind;
+  /**
+   * StatusURL Path to poll.
+   */
+  statusUrl: string;
+  /**
+   * StreamURL Path that streams progress as server-sent events.
+   */
+  streamUrl: string;
+  submittedAt: string;
+}
+/**
+ * JobError Why the job failed. Unlike the error envelope it has no category.
+ */
+export interface JobError {
+  /**
+   * Data Details that depend on kind.
+   */
+  data?: { [key: string]: any };
+  /**
+   * Kind Stable error code, for example stale_snapshot, plan_applied, not_found, busy, apply_step_failed or internal.
+   */
+  kind: string;
+  message: string;
+}
+/**
+ * JobKind defines model for JobKind.
+ */
+export type JobKind = string;
+/**
+ * JobProgress The latest progress report.
+ */
+export interface JobProgress {
+  current: number /* int */;
+  message?: string;
+  phase: string;
+  status: string;
+  /**
+   * Total -1 when unknown.
+   */
+  total: number /* int */;
+}
+/**
+ * JobStatus defines model for JobStatus.
  */
 export interface JobStatus {
   /**
@@ -369,56 +425,6 @@ export interface JobStatus {
   state: string;
 }
 /**
- * JobError Why the job failed. Unlike the error envelope it has no category.
- */
-export interface JobError {
-  /**
-   * Data Details that depend on kind.
-   */
-  data?: { [key: string]: any };
-  /**
-   * Kind Stable error code, for example stale_snapshot, plan_applied, not_found, busy, apply_step_failed or internal.
-   */
-  kind: string;
-  message: string;
-}
-/**
- * JobProgress The latest progress report.
- */
-export interface JobProgress {
-  current: number /* int */;
-  message?: string;
-  phase: string;
-  status: string;
-  /**
-   * Total -1 when unknown.
-   */
-  total: number /* int */;
-}
-/**
- * JobAccepted defines model for JobAccepted.
- */
-export interface JobAccepted {
-  /**
-   * JobID Pass it to get_job.
-   */
-  jobId: string;
-  kind: JobKind;
-  /**
-   * StatusURL Path to poll.
-   */
-  statusUrl: string;
-  /**
-   * StreamURL Path that streams progress as server-sent events.
-   */
-  streamUrl: string;
-  submittedAt: string;
-}
-/**
- * JobKind defines model for JobKind.
- */
-export type JobKind = string;
-/**
  * LibraryResponse defines model for LibraryResponse.
  */
 export interface LibraryResponse {
@@ -437,7 +443,74 @@ export interface LibraryResponse {
   uptimeMs: number /* int64 */;
 }
 /**
- * MediaShow defines model for Media.
+ * ListResult defines model for ListResult.
+ */
+export interface ListResult {
+  /**
+   * DataChanged True when the membership or order of the filtered list changed since the cursor was issued. Changed row content does not count.
+   */
+  dataChanged?: boolean;
+  items: ListRow[];
+  /**
+   * NextCursor Present when more rows follow.
+   */
+  nextCursor?: string;
+}
+/**
+ * ListRow One series. Counts exclude specials, and episodes that have not aired unless they have active or staged media.
+ */
+export interface ListRow {
+  canonicalTitle?: string;
+  dateAdded?: string;
+  episodeCount: number /* int */;
+  episodesAvailable: number /* int */;
+  /**
+   * Error Why the row could not be computed, when status is error.
+   */
+  error?: string;
+  /**
+   * IsAiring Omitted when false.
+   */
+  isAiring?: boolean;
+  lastAired?: string;
+  lastScanned?: string;
+  posterThumbnailUrl?: string;
+  posterUrl?: string;
+  /**
+   * Ref Metadata ref. Absent for untracked directories.
+   */
+  ref?: string;
+  /**
+   * Resolutions Distinct resolutions of the active media, best first.
+   */
+  resolutions?: string[];
+  /**
+   * SearchKey Folded titles for client-side fuzzy search. Not for display.
+   */
+  searchKey?: string;
+  seasonCount: number /* int */;
+  seasonsAvailable: number /* int */;
+  /**
+   * Sources Distinct sources of the active media, best first.
+   */
+  sources?: string[];
+  /**
+   * Staged True when a regular episode has staged media. Staged specials, trash and extras do not count. Omitted when false.
+   */
+  staged?: boolean;
+  /**
+   * Status complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+   */
+  status: ListStatus;
+  tags?: string[];
+  title: string;
+}
+/**
+ * ListStatus complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+ */
+export type ListStatus = 'untracked' | 'complete' | 'incomplete' | 'error';
+/**
+ * MediaShow defines model for MediaShow.
  */
 export interface MediaShow {
   /**
@@ -469,7 +542,15 @@ export interface MediaShow {
   source: string;
 }
 /**
- * ReconcileChange defines model for PlanChange.
+ * PosterShow defines model for PosterShow.
+ */
+export interface PosterShow {
+  language?: string;
+  thumbnailUrl?: string;
+  url: string;
+}
+/**
+ * ReconcileChange defines model for ReconcileChange.
  */
 export interface ReconcileChange {
   codec?: string;
@@ -505,30 +586,7 @@ export interface ReconcileChange {
   to: string;
 }
 /**
- * ReconcileReplaced The active file this change moves to trash.
- */
-export interface ReconcileReplaced {
-  codec?: string;
-  companions?: ReconcileMove[];
-  /**
-   * From series:<rel> selector.
-   */
-  from: string;
-  modifiedAt?: string;
-  resolution?: string;
-  sizeBytes?: number /* int64 */;
-  /**
-   * Source Lower-case source, for example webrip.
-   */
-  source?: string;
-  stepIds?: string[];
-  /**
-   * To Path relative to the series directory, without a scheme.
-   */
-  to: string;
-}
-/**
- * ReconcileExtraChange defines model for PlanExtra.
+ * ReconcileExtraChange defines model for ReconcileExtraChange.
  */
 export interface ReconcileExtraChange {
   /**
@@ -552,7 +610,7 @@ export interface ReconcileExtraChange {
   to: string;
 }
 /**
- * ReconcileMove defines model for PlanMove.
+ * ReconcileMove defines model for ReconcileMove.
  */
 export interface ReconcileMove {
   /**
@@ -565,7 +623,62 @@ export interface ReconcileMove {
   to: string;
 }
 /**
- * ReconcileTrashChange defines model for PlanTrash.
+ * ReconcilePlan defines model for ReconcilePlan.
+ */
+export interface ReconcilePlan {
+  /**
+   * CreatedAt Present together with token.
+   */
+  createdAt?: string;
+  plan: ReconcilePlanDetail;
+  /**
+   * Token Identifies this plan for apply_series_reconcile. Absent when there is nothing to do. Planning an unchanged series again returns the same token.
+   */
+  token?: string;
+}
+/**
+ * ReconcilePlanDetail defines model for ReconcilePlanDetail.
+ */
+export interface ReconcilePlanDetail {
+  /**
+   * Changes Media that moves into place. null when there is none.
+   */
+  changes: ReconcileChange[];
+  extras?: ReconcileExtraChange[];
+  /**
+   * Series Name of the series directory. Not usable as a ref.
+   */
+  series: string;
+  /**
+   * TrashItems Files that move to trash because they were staged for it.
+   */
+  trashItems?: ReconcileTrashChange[];
+}
+/**
+ * ReconcileReplaced The active file this change moves to trash.
+ */
+export interface ReconcileReplaced {
+  codec?: string;
+  companions?: ReconcileMove[];
+  /**
+   * From series:<rel> selector.
+   */
+  from: string;
+  modifiedAt?: string;
+  resolution?: string;
+  sizeBytes?: number /* int64 */;
+  /**
+   * Source Lower-case source, for example webrip.
+   */
+  source?: string;
+  stepIds?: string[];
+  /**
+   * To Path relative to the series directory, without a scheme.
+   */
+  to: string;
+}
+/**
+ * ReconcileTrashChange defines model for ReconcileTrashChange.
  */
 export interface ReconcileTrashChange {
   codec?: string;
@@ -587,38 +700,6 @@ export interface ReconcileTrashChange {
    * To Path relative to the series directory, without a scheme.
    */
   to: string;
-}
-/**
- * ReconcilePlan defines model for ReconcilePlan.
- */
-export interface ReconcilePlan {
-  /**
-   * CreatedAt Present together with token.
-   */
-  createdAt?: string;
-  plan: ReconcilePlanDetail;
-  /**
-   * Token Identifies this plan for apply_series_reconcile. Absent when there is nothing to do. Planning an unchanged series again returns the same token.
-   */
-  token?: string;
-}
-/**
- * ReconcilePlanDetail defines model for ReconcilePlan.plan.
- */
-export interface ReconcilePlanDetail {
-  /**
-   * Changes Media that moves into place. null when there is none.
-   */
-  changes: ReconcileChange[];
-  extras?: ReconcileExtraChange[];
-  /**
-   * Series Name of the series directory. Not usable as a ref.
-   */
-  series: string;
-  /**
-   * TrashItems Files that move to trash because they were staged for it.
-   */
-  trashItems?: ReconcileTrashChange[];
 }
 /**
  * RecoverReconcile defines model for RecoverReconcile.
@@ -723,6 +804,14 @@ export interface ResolveRequest {
   terms: string[];
 }
 /**
+ * ScanAllFailure defines model for ScanAllFailure.
+ */
+export interface ScanAllFailure {
+  directory: string;
+  kind: string;
+  message: string;
+}
+/**
  * ScanAllRequest defines model for ScanAllRequest.
  */
 export interface ScanAllRequest {
@@ -747,14 +836,6 @@ export interface ScanAllResult {
   failures?: ScanAllFailure[];
   succeeded: number /* int */;
   total: number /* int */;
-}
-/**
- * ScanAllFailure defines model for ScanAllResult.failures.
- */
-export interface ScanAllFailure {
-  directory: string;
-  kind: string;
-  message: string;
 }
 /**
  * ScanRequest defines model for ScanRequest.
@@ -788,7 +869,7 @@ export interface ScanResult {
   synced: ScannedEpisode[];
 }
 /**
- * ScanSkip defines model for ScanResult.skipped.
+ * ScanSkip defines model for ScanSkip.
  */
 export interface ScanSkip {
   code: string;
@@ -802,11 +883,11 @@ export interface ScanSkip {
   source?: string;
 }
 /**
- * ScanStatus defines model for ScanResult.synced.status.
+ * ScanStatus defines model for ScanStatus.
  */
 export type ScanStatus = 'added' | 'updated' | 'unchanged' | 'removed';
 /**
- * ScannedEpisode defines model for ScanResult.synced.
+ * ScannedEpisode defines model for ScannedEpisode.
  */
 export interface ScannedEpisode {
   /**
@@ -830,7 +911,7 @@ export interface ScannedEpisode {
   status: ScanStatus;
 }
 /**
- * SeasonShow defines model for Season.
+ * SeasonShow defines model for SeasonShow.
  */
 export interface SeasonShow {
   /**
@@ -857,7 +938,20 @@ export interface SeasonSummary {
   staged: number /* int */;
 }
 /**
- * Show defines model for Series.
+ * SeriesTags defines model for SeriesTags.
+ */
+export interface SeriesTags {
+  /**
+   * Ref Metadata ref.
+   */
+  ref: string;
+  /**
+   * Tags The resulting tag set.
+   */
+  tags: string[];
+}
+/**
+ * Show defines model for Show.
  */
 export interface Show {
   artwork?: ArtworkShow;
@@ -900,98 +994,25 @@ export interface Show {
   tags?: string[];
 }
 /**
- * PosterShow defines model for Series.artwork.poster.
+ * StageEpisodeResult defines model for StageEpisodeResult.
  */
-export interface PosterShow {
-  language?: string;
-  thumbnailUrl?: string;
-  url: string;
+export interface StageEpisodeResult {
+  /**
+   * Episode Season and episode number. Season 0 holds specials.
+   * Example: S01E0001
+   */
+  episode: EpisodeRef;
+  record: MediaShow;
+  status: string;
 }
 /**
- * ArtworkShow defines model for Series.artwork.
+ * StageExtraResult defines model for StageExtraResult.
  */
-export interface ArtworkShow {
-  poster?: PosterShow;
-}
-/**
- * ListResult defines model for SeriesList.
- */
-export interface ListResult {
-  /**
-   * DataChanged True when the membership or order of the filtered list changed since the cursor was issued. Changed row content does not count.
-   */
-  dataChanged?: boolean;
-  items: ListRow[];
-  /**
-   * NextCursor Present when more rows follow.
-   */
-  nextCursor?: string;
-}
-/**
- * ListRow One series. Counts exclude specials, and episodes that have not aired unless they have active or staged media.
- */
-export interface ListRow {
-  canonicalTitle?: string;
-  dateAdded?: string;
-  episodeCount: number /* int */;
-  episodesAvailable: number /* int */;
-  /**
-   * Error Why the row could not be computed, when status is error.
-   */
-  error?: string;
-  /**
-   * IsAiring Omitted when false.
-   */
-  isAiring?: boolean;
-  lastAired?: string;
-  lastScanned?: string;
-  posterThumbnailUrl?: string;
-  posterUrl?: string;
-  /**
-   * Ref Metadata ref. Absent for untracked directories.
-   */
-  ref?: string;
-  /**
-   * Resolutions Distinct resolutions of the active media, best first.
-   */
-  resolutions?: string[];
-  /**
-   * SearchKey Folded titles for client-side fuzzy search. Not for display.
-   */
-  searchKey?: string;
-  seasonCount: number /* int */;
-  seasonsAvailable: number /* int */;
-  /**
-   * Sources Distinct sources of the active media, best first.
-   */
-  sources?: string[];
-  /**
-   * Staged True when a regular episode has staged media. Staged specials, trash and extras do not count. Omitted when false.
-   */
-  staged?: boolean;
-  /**
-   * Status complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
-   */
-  status: ListStatus;
-  tags?: string[];
-  title: string;
-}
-/**
- * ListStatus complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
- */
-export type ListStatus = 'untracked' | 'complete' | 'incomplete' | 'error';
-/**
- * SeriesTags defines model for SeriesTags.
- */
-export interface SeriesTags {
-  /**
-   * Ref Metadata ref.
-   */
-  ref: string;
-  /**
-   * Tags The resulting tag set.
-   */
-  tags: string[];
+export interface StageExtraResult {
+  id: string;
+  path: string;
+  prefix?: string;
+  season: number /* int */;
 }
 /**
  * StageRequest At least one item.
@@ -1078,28 +1099,7 @@ export interface StageResult {
   trash: StageTrashResult[];
 }
 /**
- * StageEpisodeResult defines model for StageResult.episodes.
- */
-export interface StageEpisodeResult {
-  /**
-   * Episode Season and episode number. Season 0 holds specials.
-   * Example: S01E0001
-   */
-  episode: EpisodeRef;
-  record: MediaShow;
-  status: string;
-}
-/**
- * StageExtraResult defines model for StageResult.extras.
- */
-export interface StageExtraResult {
-  id: string;
-  path: string;
-  prefix?: string;
-  season: number /* int */;
-}
-/**
- * StageSkip defines model for StageResult.skipped.
+ * StageSkip defines model for StageSkip.
  */
 export interface StageSkip {
   code: string;
@@ -1108,7 +1108,7 @@ export interface StageSkip {
   reason: string;
 }
 /**
- * StageTrashResult defines model for StageResult.trash.
+ * StageTrashResult defines model for StageTrashResult.
  */
 export interface StageTrashResult {
   id: string;

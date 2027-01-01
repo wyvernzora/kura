@@ -102,53 +102,65 @@ StageResult:
     episodes:
       type: array
       items:
-        type: object
-        required: [episode, status, record]
-        properties:
-          episode:
-            $ref: "series.yaml#/EpisodeRef"
-          status:
-            type: string
-            enum: [staged, replaced]
-          record:
-            $ref: "media.yaml#/Media"
+        $ref: "#/StageEpisodeResult"
     trash:
       type: array
       items:
-        type: object
-        required: [id, path]
-        properties:
-          id:
-            type: string
-          path:
-            type: string
+        $ref: "#/StageTrashResult"
     extras:
       type: array
       items:
-        type: object
-        required: [id, season, path]
-        properties:
-          id:
-            type: string
-          season:
-            type: integer
-          path:
-            type: string
-          prefix:
-            type: string
+        $ref: "#/StageExtraResult"
     skipped:
       type: array
       nullable: true
       description: Items that could not be staged. null when there are none.
       items:
-        type: object
-        required: [kind, path, code, reason]
-        properties:
-          kind:
-            type: string
-          path:
-            type: string
-          code:
-            type: string
-          reason:
-            type: string
+        $ref: "#/StageSkip"
+
+StageEpisodeResult:
+  type: object
+  required: [episode, status, record]
+  properties:
+    episode:
+      $ref: "series.yaml#/EpisodeRef"
+    status:
+      type: string
+      enum: [staged, replaced]
+    record:
+      $ref: "media.yaml#/MediaShow"
+
+StageTrashResult:
+  type: object
+  required: [id, path]
+  properties:
+    id:
+      type: string
+    path:
+      type: string
+
+StageExtraResult:
+  type: object
+  required: [id, season, path]
+  properties:
+    id:
+      type: string
+    season:
+      type: integer
+    path:
+      type: string
+    prefix:
+      type: string
+
+StageSkip:
+  type: object
+  required: [kind, path, code, reason]
+  properties:
+    kind:
+      type: string
+    path:
+      type: string
+    code:
+      type: string
+    reason:
+      type: string

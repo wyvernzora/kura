@@ -53,7 +53,7 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "404":
       $ref: "../schemas/series.yaml#/SeriesNotFound"
     "409":
@@ -66,6 +66,6 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../schemas/errors.yaml#/Error"
+            $ref: "../schemas/errors.yaml#/ErrorEnvelope"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"

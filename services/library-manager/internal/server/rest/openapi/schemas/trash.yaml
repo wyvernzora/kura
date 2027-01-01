@@ -14,7 +14,7 @@ BadTrashRequest:
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
 IndexFailure:
   description: >-
@@ -23,7 +23,7 @@ IndexFailure:
   content:
     application/json:
       schema:
-        $ref: "errors.yaml#/Error"
+        $ref: "errors.yaml#/ErrorEnvelope"
 
 TrashList:
   type: object

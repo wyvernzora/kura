@@ -14,29 +14,32 @@ ReconcilePlan:
       format: date-time
       description: Present together with token.
     plan:
-      type: object
-      required: [series, changes]
-      properties:
-        series:
-          type: string
-          description: Name of the series directory. Not usable as a ref.
-        changes:
-          type: array
-          nullable: true
-          description: Media that moves into place. null when there is none.
-          items:
-            $ref: "#/PlanChange"
-        trashItems:
-          type: array
-          description: Files that move to trash because they were staged for it.
-          items:
-            $ref: "#/PlanTrash"
-        extras:
-          type: array
-          items:
-            $ref: "#/PlanExtra"
+      $ref: "#/ReconcilePlanDetail"
 
-PlanChange:
+ReconcilePlanDetail:
+  type: object
+  required: [series, changes]
+  properties:
+    series:
+      type: string
+      description: Name of the series directory. Not usable as a ref.
+    changes:
+      type: array
+      nullable: true
+      description: Media that moves into place. null when there is none.
+      items:
+        $ref: "#/ReconcileChange"
+    trashItems:
+      type: array
+      description: Files that move to trash because they were staged for it.
+      items:
+        $ref: "#/ReconcileTrashChange"
+    extras:
+      type: array
+      items:
+        $ref: "#/ReconcileExtraChange"
+
+ReconcileChange:
   type: object
   required: [kind, episode, from, to]
   properties:
@@ -68,45 +71,48 @@ PlanChange:
     companions:
       type: array
       items:
-        $ref: "#/PlanMove"
+        $ref: "#/ReconcileMove"
     replaced:
-      type: object
-      description: The active file this change moves to trash.
-      required: [from, to]
-      properties:
-        from:
-          type: string
-          description: series:<rel> selector.
-        to:
-          type: string
-          description: Path relative to the series directory, without a scheme.
-        source:
-          type: string
-          description: Lower-case source, for example webrip.
-        resolution:
-          type: string
-        codec:
-          type: string
-        sizeBytes:
-          type: integer
-          format: int64
-        modifiedAt:
-          type: string
-          format: date-time
-        companions:
-          type: array
-          items:
-            $ref: "#/PlanMove"
-        stepIds:
-          type: array
-          items:
-            type: string
+      $ref: "#/ReconcileReplaced"
     stepIds:
       type: array
       items:
         type: string
 
-PlanMove:
+ReconcileReplaced:
+  type: object
+  description: The active file this change moves to trash.
+  required: [from, to]
+  properties:
+    from:
+      type: string
+      description: series:<rel> selector.
+    to:
+      type: string
+      description: Path relative to the series directory, without a scheme.
+    source:
+      type: string
+      description: Lower-case source, for example webrip.
+    resolution:
+      type: string
+    codec:
+      type: string
+    sizeBytes:
+      type: integer
+      format: int64
+    modifiedAt:
+      type: string
+      format: date-time
+    companions:
+      type: array
+      items:
+        $ref: "#/ReconcileMove"
+    stepIds:
+      type: array
+      items:
+        type: string
+
+ReconcileMove:
   type: object
   required: [from, to]
   properties:
@@ -117,7 +123,7 @@ PlanMove:
       type: string
       description: Path relative to the series directory, without a scheme.
 
-PlanTrash:
+ReconcileTrashChange:
   type: object
   required: [id, from, to]
   properties:
@@ -145,13 +151,13 @@ PlanTrash:
     companions:
       type: array
       items:
-        $ref: "#/PlanMove"
+        $ref: "#/ReconcileMove"
     stepIds:
       type: array
       items:
         type: string
 
-PlanExtra:
+ReconcileExtraChange:
   type: object
   required: [id, season, from, to]
   properties:

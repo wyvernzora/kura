@@ -19,20 +19,20 @@ const (
 	StatusStaged  Status = "staged"
 )
 
-// Defines values for ScanStatus.
-const (
-	ScanStatusAdded     ScanStatus = "added"
-	ScanStatusRemoved   ScanStatus = "removed"
-	ScanStatusUnchanged ScanStatus = "unchanged"
-	ScanStatusUpdated   ScanStatus = "updated"
-)
-
 // Defines values for ListStatus.
 const (
 	ListStatusComplete   ListStatus = "complete"
 	ListStatusError      ListStatus = "error"
 	ListStatusIncomplete ListStatus = "incomplete"
 	ListStatusUntracked  ListStatus = "untracked"
+)
+
+// Defines values for ScanStatus.
+const (
+	ScanStatusAdded     ScanStatus = "added"
+	ScanStatusRemoved   ScanStatus = "removed"
+	ScanStatusUnchanged ScanStatus = "unchanged"
+	ScanStatusUpdated   ScanStatus = "updated"
 )
 
 // AddRequest defines model for AddRequest.
@@ -65,6 +65,11 @@ type ApplyRequest struct {
 	Token string `json:"token"`
 }
 
+// ArtworkShow defines model for ArtworkShow.
+type ArtworkShow struct {
+	Poster *PosterShow `json:"poster,omitempty"`
+}
+
 // Candidate defines model for Candidate.
 type Candidate struct {
 	CanonicalTitle string `json:"canonicalTitle,omitempty"`
@@ -86,7 +91,7 @@ type Candidate struct {
 	Year int           `json:"year,omitempty"`
 }
 
-// CompanionShow defines model for Companion.
+// CompanionShow defines model for CompanionShow.
 type CompanionShow struct {
 	Label      string `json:"label,omitempty"`
 	Language   string `json:"language,omitempty"`
@@ -98,7 +103,12 @@ type CompanionShow struct {
 	SizeBytes int64  `json:"sizeBytes"`
 }
 
-// EpisodeShow defines model for Episode.
+// EpisodeRef Season and episode number. Season 0 holds specials.
+//
+// Example: S01E0001
+type EpisodeRef = refs.Episode
+
+// EpisodeShow defines model for EpisodeShow.
 type EpisodeShow struct {
 	Active *MediaShow `json:"active,omitempty"`
 
@@ -120,12 +130,7 @@ type EpisodeShow struct {
 // Status pending: not aired and no media. missing: aired and no media. present: has active media. staged: has media waiting for a reconcile.
 type Status string
 
-// EpisodeRef Season and episode number. Season 0 holds specials.
-//
-// Example: S01E0001
-type EpisodeRef = refs.Episode
-
-// ErrorEnvelope defines model for Error.
+// ErrorEnvelope defines model for ErrorEnvelope.
 type ErrorEnvelope struct {
 	Category string `json:"category"`
 
@@ -199,7 +204,45 @@ type InboxList struct {
 	Truncated bool `json:"truncated,omitempty"`
 }
 
-// JobStatus defines model for Job.
+// JobAccepted defines model for JobAccepted.
+type JobAccepted struct {
+	// JobID Pass it to get_job.
+	JobID string  `json:"jobId"`
+	Kind  JobKind `json:"kind"`
+
+	// StatusURL Path to poll.
+	StatusURL string `json:"statusUrl"`
+
+	// StreamURL Path that streams progress as server-sent events.
+	StreamURL   string    `json:"streamUrl"`
+	SubmittedAt time.Time `json:"submittedAt"`
+}
+
+// JobError Why the job failed. Unlike the error envelope it has no category.
+type JobError struct {
+	// Data Details that depend on kind.
+	Data map[string]any `json:"data,omitempty"`
+
+	// Kind Stable error code, for example stale_snapshot, plan_applied, not_found, busy, apply_step_failed or internal.
+	Kind    string `json:"kind"`
+	Message string `json:"message"`
+}
+
+// JobKind defines model for JobKind.
+type JobKind = string
+
+// JobProgress The latest progress report.
+type JobProgress struct {
+	Current int    `json:"current"`
+	Message string `json:"message,omitempty"`
+	Phase   string `json:"phase"`
+	Status  string `json:"status"`
+
+	// Total -1 when unknown.
+	Total int `json:"total"`
+}
+
+// JobStatus defines model for JobStatus.
 type JobStatus struct {
 	// EndedAt Present once the job has finished.
 	EndedAt string `json:"endedAt,omitempty"`
@@ -221,44 +264,6 @@ type JobStatus struct {
 	State     string          `json:"state"`
 }
 
-// JobError Why the job failed. Unlike the error envelope it has no category.
-type JobError struct {
-	// Data Details that depend on kind.
-	Data map[string]any `json:"data,omitempty"`
-
-	// Kind Stable error code, for example stale_snapshot, plan_applied, not_found, busy, apply_step_failed or internal.
-	Kind    string `json:"kind"`
-	Message string `json:"message"`
-}
-
-// JobProgress The latest progress report.
-type JobProgress struct {
-	Current int    `json:"current"`
-	Message string `json:"message,omitempty"`
-	Phase   string `json:"phase"`
-	Status  string `json:"status"`
-
-	// Total -1 when unknown.
-	Total int `json:"total"`
-}
-
-// JobAccepted defines model for JobAccepted.
-type JobAccepted struct {
-	// JobID Pass it to get_job.
-	JobID string  `json:"jobId"`
-	Kind  JobKind `json:"kind"`
-
-	// StatusURL Path to poll.
-	StatusURL string `json:"statusUrl"`
-
-	// StreamURL Path that streams progress as server-sent events.
-	StreamURL   string    `json:"streamUrl"`
-	SubmittedAt time.Time `json:"submittedAt"`
-}
-
-// JobKind defines model for JobKind.
-type JobKind = string
-
 // LibraryResponse defines model for LibraryResponse.
 type LibraryResponse struct {
 	// LibraryRoot Absolute path on the server, not a selector.
@@ -272,7 +277,60 @@ type LibraryResponse struct {
 	UptimeMs  int64     `json:"uptimeMs"`
 }
 
-// MediaShow defines model for Media.
+// ListResult defines model for ListResult.
+type ListResult struct {
+	// DataChanged True when the membership or order of the filtered list changed since the cursor was issued. Changed row content does not count.
+	DataChanged bool      `json:"dataChanged,omitempty"`
+	Items       []ListRow `json:"items"`
+
+	// NextCursor Present when more rows follow.
+	NextCursor string `json:"nextCursor,omitempty"`
+}
+
+// ListRow One series. Counts exclude specials, and episodes that have not aired unless they have active or staged media.
+type ListRow struct {
+	CanonicalTitle    string `json:"canonicalTitle,omitempty"`
+	DateAdded         string `json:"dateAdded,omitempty"`
+	EpisodeCount      int    `json:"episodeCount"`
+	EpisodesAvailable int    `json:"episodesAvailable"`
+
+	// Error Why the row could not be computed, when status is error.
+	Error string `json:"error,omitempty"`
+
+	// IsAiring Omitted when false.
+	IsAiring           bool   `json:"isAiring,omitempty"`
+	LastAired          string `json:"lastAired,omitempty"`
+	LastScanned        string `json:"lastScanned,omitempty"`
+	PosterThumbnailURL string `json:"posterThumbnailUrl,omitempty"`
+	PosterURL          string `json:"posterUrl,omitempty"`
+
+	// Ref Metadata ref. Absent for untracked directories.
+	Ref refs.Metadata `json:"ref,omitempty"`
+
+	// Resolutions Distinct resolutions of the active media, best first.
+	Resolutions []string `json:"resolutions,omitempty"`
+
+	// SearchKey Folded titles for client-side fuzzy search. Not for display.
+	SearchKey        string `json:"searchKey,omitempty"`
+	SeasonCount      int    `json:"seasonCount"`
+	SeasonsAvailable int    `json:"seasonsAvailable"`
+
+	// Sources Distinct sources of the active media, best first.
+	Sources []string `json:"sources,omitempty"`
+
+	// Staged True when a regular episode has staged media. Staged specials, trash and extras do not count. Omitted when false.
+	Staged bool `json:"staged,omitempty"`
+
+	// Status complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+	Status ListStatus `json:"status"`
+	Tags   []string   `json:"tags,omitempty"`
+	Title  string     `json:"title"`
+}
+
+// ListStatus complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
+type ListStatus string
+
+// MediaShow defines model for MediaShow.
 type MediaShow struct {
 	// Attrs Free-form values recorded when the media was staged.
 	Attrs map[string]string `json:"attrs,omitempty"`
@@ -296,7 +354,14 @@ type MediaShow struct {
 	Source string `json:"source"`
 }
 
-// ReconcileChange defines model for PlanChange.
+// PosterShow defines model for PosterShow.
+type PosterShow struct {
+	Language     string `json:"language,omitempty"`
+	ThumbnailURL string `json:"thumbnailUrl,omitempty"`
+	URL          string `json:"url"`
+}
+
+// ReconcileChange defines model for ReconcileChange.
 type ReconcileChange struct {
 	Codec      string          `json:"codec,omitempty"`
 	Companions []ReconcileMove `json:"companions,omitempty"`
@@ -326,6 +391,56 @@ type ReconcileChange struct {
 	To string `json:"to"`
 }
 
+// ReconcileExtraChange defines model for ReconcileExtraChange.
+type ReconcileExtraChange struct {
+	// From inbox:<rel> selector. For a staged directory it is the absolute path on the server of the first file in it, and to is the destination of that file. Both are empty for a staged directory without files.
+	From string `json:"from"`
+	ID   string `json:"id"`
+
+	// IsDir Omitted when false.
+	IsDir bool `json:"isDir,omitempty"`
+
+	// Prefix Folder below the season's Extra folder.
+	Prefix  string   `json:"prefix,omitempty"`
+	Season  int      `json:"season"`
+	StepIDs []string `json:"stepIds,omitempty"`
+
+	// To Path relative to the series directory, without a scheme.
+	To string `json:"to"`
+}
+
+// ReconcileMove defines model for ReconcileMove.
+type ReconcileMove struct {
+	// From series:<rel> or inbox:<rel> selector.
+	From string `json:"from"`
+
+	// To Path relative to the series directory, without a scheme.
+	To string `json:"to"`
+}
+
+// ReconcilePlan defines model for ReconcilePlan.
+type ReconcilePlan struct {
+	// CreatedAt Present together with token.
+	CreatedAt *time.Time          `json:"createdAt,omitempty"`
+	Plan      ReconcilePlanDetail `json:"plan"`
+
+	// Token Identifies this plan for apply_series_reconcile. Absent when there is nothing to do. Planning an unchanged series again returns the same token.
+	Token string `json:"token,omitempty"`
+}
+
+// ReconcilePlanDetail defines model for ReconcilePlanDetail.
+type ReconcilePlanDetail struct {
+	// Changes Media that moves into place. null when there is none.
+	Changes []ReconcileChange      `json:"changes"`
+	Extras  []ReconcileExtraChange `json:"extras,omitempty"`
+
+	// Series Name of the series directory. Not usable as a ref.
+	Series refs.Series `json:"series"`
+
+	// TrashItems Files that move to trash because they were staged for it.
+	TrashItems []ReconcileTrashChange `json:"trashItems,omitempty"`
+}
+
 // ReconcileReplaced The active file this change moves to trash.
 type ReconcileReplaced struct {
 	Codec      string          `json:"codec,omitempty"`
@@ -345,34 +460,7 @@ type ReconcileReplaced struct {
 	To string `json:"to"`
 }
 
-// ReconcileExtraChange defines model for PlanExtra.
-type ReconcileExtraChange struct {
-	// From inbox:<rel> selector. For a staged directory it is the absolute path on the server of the first file in it, and to is the destination of that file. Both are empty for a staged directory without files.
-	From string `json:"from"`
-	ID   string `json:"id"`
-
-	// IsDir Omitted when false.
-	IsDir bool `json:"isDir,omitempty"`
-
-	// Prefix Folder below the season's Extra folder.
-	Prefix  string   `json:"prefix,omitempty"`
-	Season  int      `json:"season"`
-	StepIDs []string `json:"stepIds,omitempty"`
-
-	// To Path relative to the series directory, without a scheme.
-	To string `json:"to"`
-}
-
-// ReconcileMove defines model for PlanMove.
-type ReconcileMove struct {
-	// From series:<rel> or inbox:<rel> selector.
-	From string `json:"from"`
-
-	// To Path relative to the series directory, without a scheme.
-	To string `json:"to"`
-}
-
-// ReconcileTrashChange defines model for PlanTrash.
+// ReconcileTrashChange defines model for ReconcileTrashChange.
 type ReconcileTrashChange struct {
 	Codec      string          `json:"codec,omitempty"`
 	Companions []ReconcileMove `json:"companions,omitempty"`
@@ -390,29 +478,6 @@ type ReconcileTrashChange struct {
 
 	// To Path relative to the series directory, without a scheme.
 	To string `json:"to"`
-}
-
-// ReconcilePlan defines model for ReconcilePlan.
-type ReconcilePlan struct {
-	// CreatedAt Present together with token.
-	CreatedAt *time.Time          `json:"createdAt,omitempty"`
-	Plan      ReconcilePlanDetail `json:"plan"`
-
-	// Token Identifies this plan for apply_series_reconcile. Absent when there is nothing to do. Planning an unchanged series again returns the same token.
-	Token string `json:"token,omitempty"`
-}
-
-// ReconcilePlanDetail defines model for ReconcilePlan.plan.
-type ReconcilePlanDetail struct {
-	// Changes Media that moves into place. null when there is none.
-	Changes []ReconcileChange      `json:"changes"`
-	Extras  []ReconcileExtraChange `json:"extras,omitempty"`
-
-	// Series Name of the series directory. Not usable as a ref.
-	Series refs.Series `json:"series"`
-
-	// TrashItems Files that move to trash because they were staged for it.
-	TrashItems []ReconcileTrashChange `json:"trashItems,omitempty"`
 }
 
 // RecoverReconcile defines model for RecoverReconcile.
@@ -490,6 +555,13 @@ type ResolveRequest struct {
 	Terms []string `json:"terms"`
 }
 
+// ScanAllFailure defines model for ScanAllFailure.
+type ScanAllFailure struct {
+	Directory string `json:"directory"`
+	Kind      string `json:"kind"`
+	Message   string `json:"message"`
+}
+
 // ScanAllRequest defines model for ScanAllRequest.
 type ScanAllRequest struct {
 	// Concurrency Number of series to scan at the same time.
@@ -508,13 +580,6 @@ type ScanAllResult struct {
 	Failures  []ScanAllFailure `json:"failures,omitempty"`
 	Succeeded int              `json:"succeeded"`
 	Total     int              `json:"total"`
-}
-
-// ScanAllFailure defines model for ScanAllResult.failures.
-type ScanAllFailure struct {
-	Directory string `json:"directory"`
-	Kind      string `json:"kind"`
-	Message   string `json:"message"`
 }
 
 // ScanRequest defines model for ScanRequest.
@@ -539,7 +604,7 @@ type ScanResult struct {
 	Synced  []ScannedEpisode `json:"synced"`
 }
 
-// ScanSkip defines model for ScanResult.skipped.
+// ScanSkip defines model for ScanSkip.
 type ScanSkip struct {
 	Code string `json:"code"`
 
@@ -551,10 +616,10 @@ type ScanSkip struct {
 	Source     string `json:"source,omitempty"`
 }
 
-// ScanStatus defines model for ScanResult.synced.status.
+// ScanStatus defines model for ScanStatus.
 type ScanStatus string
 
-// ScannedEpisode defines model for ScanResult.synced.
+// ScannedEpisode defines model for ScannedEpisode.
 type ScannedEpisode struct {
 	// Companions series:<rel> selectors.
 	Companions []string `json:"companions"`
@@ -573,7 +638,7 @@ type ScannedEpisode struct {
 	Status     ScanStatus `json:"status"`
 }
 
-// SeasonShow defines model for Season.
+// SeasonShow defines model for SeasonShow.
 type SeasonShow struct {
 	// Episodes Omitted when no episode passed the filters.
 	Episodes []EpisodeShow `json:"episodes,omitempty"`
@@ -594,7 +659,16 @@ type SeasonSummary struct {
 	Staged       int `json:"staged"`
 }
 
-// Show defines model for Series.
+// SeriesTags defines model for SeriesTags.
+type SeriesTags struct {
+	// Ref Metadata ref.
+	Ref refs.Metadata `json:"ref"`
+
+	// Tags The resulting tag set.
+	Tags []string `json:"tags"`
+}
+
+// Show defines model for Show.
 type Show struct {
 	Artwork        *ArtworkShow `json:"artwork,omitempty"`
 	CanonicalTitle string       `json:"canonicalTitle,omitempty"`
@@ -628,78 +702,22 @@ type Show struct {
 	Tags   []string   `json:"tags,omitempty"`
 }
 
-// PosterShow defines model for Series.artwork.poster.
-type PosterShow struct {
-	Language     string `json:"language,omitempty"`
-	ThumbnailURL string `json:"thumbnailUrl,omitempty"`
-	URL          string `json:"url"`
+// StageEpisodeResult defines model for StageEpisodeResult.
+type StageEpisodeResult struct {
+	// Episode Season and episode number. Season 0 holds specials.
+	//
+	// Example: S01E0001
+	Episode EpisodeRef `json:"episode"`
+	Record  MediaShow  `json:"record"`
+	Status  string     `json:"status"`
 }
 
-// ArtworkShow defines model for Series.artwork.
-type ArtworkShow struct {
-	Poster *PosterShow `json:"poster,omitempty"`
-}
-
-// ListResult defines model for SeriesList.
-type ListResult struct {
-	// DataChanged True when the membership or order of the filtered list changed since the cursor was issued. Changed row content does not count.
-	DataChanged bool      `json:"dataChanged,omitempty"`
-	Items       []ListRow `json:"items"`
-
-	// NextCursor Present when more rows follow.
-	NextCursor string `json:"nextCursor,omitempty"`
-}
-
-// ListRow One series. Counts exclude specials, and episodes that have not aired unless they have active or staged media.
-type ListRow struct {
-	CanonicalTitle    string `json:"canonicalTitle,omitempty"`
-	DateAdded         string `json:"dateAdded,omitempty"`
-	EpisodeCount      int    `json:"episodeCount"`
-	EpisodesAvailable int    `json:"episodesAvailable"`
-
-	// Error Why the row could not be computed, when status is error.
-	Error string `json:"error,omitempty"`
-
-	// IsAiring Omitted when false.
-	IsAiring           bool   `json:"isAiring,omitempty"`
-	LastAired          string `json:"lastAired,omitempty"`
-	LastScanned        string `json:"lastScanned,omitempty"`
-	PosterThumbnailURL string `json:"posterThumbnailUrl,omitempty"`
-	PosterURL          string `json:"posterUrl,omitempty"`
-
-	// Ref Metadata ref. Absent for untracked directories.
-	Ref refs.Metadata `json:"ref,omitempty"`
-
-	// Resolutions Distinct resolutions of the active media, best first.
-	Resolutions []string `json:"resolutions,omitempty"`
-
-	// SearchKey Folded titles for client-side fuzzy search. Not for display.
-	SearchKey        string `json:"searchKey,omitempty"`
-	SeasonCount      int    `json:"seasonCount"`
-	SeasonsAvailable int    `json:"seasonsAvailable"`
-
-	// Sources Distinct sources of the active media, best first.
-	Sources []string `json:"sources,omitempty"`
-
-	// Staged True when a regular episode has staged media. Staged specials, trash and extras do not count. Omitted when false.
-	Staged bool `json:"staged,omitempty"`
-
-	// Status complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
-	Status ListStatus `json:"status"`
-	Tags   []string   `json:"tags,omitempty"`
-	Title  string     `json:"title"`
-}
-
-// ListStatus complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
-type ListStatus string
-
-// SeriesTags defines model for SeriesTags.
-type SeriesTags struct {
-	// Ref Metadata ref.
-	Ref refs.Metadata `json:"ref"`
-
-	// Tags The resulting tag set.
-	Tags []string `json:"tags"`
+// StageExtraResult defines model for StageExtraResult.
+type StageExtraResult struct {
+	ID     string `json:"id"`
+	Path   string `json:"path"`
+	Prefix string `json:"prefix,omitempty"`
+	Season int    `json:"season"`
 }
 
 // StageRequest At least one item.
@@ -767,25 +785,7 @@ type StageResult struct {
 	Trash   []StageTrashResult `json:"trash"`
 }
 
-// StageEpisodeResult defines model for StageResult.episodes.
-type StageEpisodeResult struct {
-	// Episode Season and episode number. Season 0 holds specials.
-	//
-	// Example: S01E0001
-	Episode EpisodeRef `json:"episode"`
-	Record  MediaShow  `json:"record"`
-	Status  string     `json:"status"`
-}
-
-// StageExtraResult defines model for StageResult.extras.
-type StageExtraResult struct {
-	ID     string `json:"id"`
-	Path   string `json:"path"`
-	Prefix string `json:"prefix,omitempty"`
-	Season int    `json:"season"`
-}
-
-// StageSkip defines model for StageResult.skipped.
+// StageSkip defines model for StageSkip.
 type StageSkip struct {
 	Code   string `json:"code"`
 	Kind   string `json:"kind"`
@@ -793,7 +793,7 @@ type StageSkip struct {
 	Reason string `json:"reason"`
 }
 
-// StageTrashResult defines model for StageResult.trash.
+// StageTrashResult defines model for StageTrashResult.
 type StageTrashResult struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`
