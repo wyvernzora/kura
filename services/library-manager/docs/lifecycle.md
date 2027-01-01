@@ -124,7 +124,8 @@ missing media records, refresh mediainfo. Does not move files.
      or staged record.
    - Refuses to remove slots with active or staged records and
      surfaces conflicts.
-4. Kura walks the series directory.
+4. Kura walks the series directory. It does not record files staged as
+   trash: the next apply moves them out.
 5. For each file matching the canonical naming convention:
    - If already in metadata with unchanged mtime/size: skip.
    - If already in metadata with changed mtime/size: rerun mediainfo,
