@@ -92,21 +92,27 @@ actions:
   - target: $.components.schemas..stepIds
     update: {x-go-name: StepIDs}
 
+  # Fields are sorted by name, but an inbox entry starts with its path.
+  - target: $.components.schemas.InboxEntry.properties.path
+    update: {x-order: 0}
+
   # Domain types.
   - target: $.components.schemas.EpisodeRef
     update:
       x-go-type: refs.Episode
       x-go-type-import: &refs
         path: github.com/wyvernzora/kura/services/library-manager/pkg/api/refs
-  - target: $.components.schemas['Series','SeriesRow'].properties.ref
+  - target: $.components.schemas['Series','SeriesRow','AddResult','Candidate','SeriesTags'].properties.ref
     update: {x-go-type: refs.Metadata, x-go-type-import: *refs}
-  - target: $.components.schemas.Series.properties.directory
+  - target: $.components.schemas['Series','AddResult'].properties.directory
     update: {x-go-type: refs.Series, x-go-type-import: *refs}
   - target: $.components.schemas.ReconcilePlan.properties.plan.properties.series
     update: {x-go-type: refs.Series, x-go-type-import: *refs}
 
   # Values the service already holds as text.
-  - target: $.components.schemas['Media','Companion','StagedTrash','StagedExtra'].properties['modifiedAt','addedAt']
+  - target: $.components.schemas['Media','Companion','StagedTrash','StagedExtra','InboxEntry'].properties['modifiedAt','addedAt']
+    update: {x-go-type: string}
+  - target: $.components.schemas.InboxEntry.properties.kind
     update: {x-go-type: string}
   - target: $.components.schemas.Job.properties['startedAt','endedAt','state']
     update: {x-go-type: string}

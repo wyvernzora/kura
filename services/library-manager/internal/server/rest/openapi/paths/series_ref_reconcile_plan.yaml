@@ -35,13 +35,6 @@ post:
           schema:
             $ref: "../schemas/errors.yaml#/Error"
     "409":
-      description: >-
-        Another operation holds the series (busy). Retry a few times. If it
-        stays busy, a crashed apply may have left its claim: stop retrying and
-        tell the operator, who runs `kura reconcile recover`.
-      content:
-        application/json:
-          schema:
-            $ref: "../schemas/errors.yaml#/Error"
+      $ref: "../schemas/errors.yaml#/SeriesHeld"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"

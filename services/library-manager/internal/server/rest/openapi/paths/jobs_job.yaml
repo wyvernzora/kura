@@ -10,13 +10,7 @@ get:
     failed. Jobs are kept for a limited time; the library state itself is
     available through get_series.
   parameters:
-    - name: job
-      in: path
-      required: true
-      description: The jobId returned when the job was started.
-      schema:
-        type: string
-        pattern: "^[a-zA-Z0-9_\\-]{1,128}$"
+    - $ref: "../schemas/jobs.yaml#/JobParameter"
   responses:
     "200":
       description: The job, running or finished.
@@ -25,16 +19,8 @@ get:
           schema:
             $ref: "../schemas/jobs.yaml#/Job"
     "400":
-      description: A malformed job id.
-      content:
-        application/json:
-          schema:
-            $ref: "../schemas/errors.yaml#/Error"
+      $ref: "../schemas/jobs.yaml#/BadJobId"
     "404":
-      description: No such job, or it is no longer kept.
-      content:
-        application/json:
-          schema:
-            $ref: "../schemas/errors.yaml#/Error"
+      $ref: "../schemas/jobs.yaml#/JobNotFound"
     "500":
       $ref: "../schemas/errors.yaml#/InternalError"

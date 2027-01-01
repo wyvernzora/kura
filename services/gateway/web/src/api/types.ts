@@ -7,10 +7,8 @@
  *   - generated: every response struct in `pkg/api`. Edit the OpenAPI
  *     contract, or the Go side for a type that is not in it, and run
  *     `make gen-ts`.
- *   - this file: web-only error envelope, request bodies, and the
- *     handful of wire shapes whose Go counterparts still live as
- *     handler-local structs (HealthResponse, LibraryResponse) that
- *     have not been hoisted into the api package yet.
+ *   - this file: web-only error envelope and HealthResponse, whose Go
+ *     counterpart is a handler-local struct.
  */
 
 // Generated `Status` is the episode-status enum (pending / missing /
@@ -19,6 +17,7 @@
 // names the library-status enum (= generated `ListStatus`).
 export type {
   // Add
+  AddRequest,
   AddResult,
   ArtworkShow,
   Candidate,
@@ -26,6 +25,7 @@ export type {
   EpisodeShow,
   Evidence,
   ExtraItemShow,
+  LibraryResponse,
   ListResult,
   // List
   ListRow,
@@ -34,6 +34,7 @@ export type {
   PosterShow,
   // Resolve
   Resolution,
+  ResolveRequest,
   SeasonShow,
   SeasonSummary,
   // Show + nested
@@ -79,39 +80,4 @@ export interface HealthResponse {
   libraryRoot: string;
   uptimeMs: number;
   startedAt: string;
-}
-
-/**
- * `GET /api/library/v1` — the boot probe targets this endpoint: a 200
- * with valid JSON means kura answered, while HTML, a redirect, or a
- * 401 means the fronting proxy answered instead.
- *
- * Hand-written: the Go side is `handler_library.go:libraryResponse`,
- * a handler-local type that has not been hoisted into
- * `pkg/api/`.
- */
-export interface LibraryResponse {
-  libraryRoot: string;
-  seriesCount: number;
-  startedAt: string;
-  uptimeMs: number;
-}
-
-/**
- * `POST /api/library/v1/series/resolve` request body. Hand-written: request shapes
- * have not been hoisted into a shared Go package yet.
- */
-export interface ResolveRequest {
-  terms: string[];
-}
-
-/**
- * `POST /api/library/v1/series` request body. Hand-written: request shapes have
- * not been hoisted into a shared Go package yet. `ref` is a metadata ref
- * (provider:id); `directory` / `ordering` are optional overrides.
- */
-export interface AddRequest {
-  ref: string;
-  directory?: string;
-  ordering?: string;
 }

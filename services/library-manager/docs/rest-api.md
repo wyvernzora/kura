@@ -33,8 +33,8 @@ rest_cors_origins = ["https://ui.local"]
 
 ## Reads, ETag
 
-Read endpoints emit `ETag` headers based on content hash. Clients
-sending `If-None-Match: <etag>` get `304 Not Modified` on unchanged
+Series, inbox and trash reads and `openapi.json` emit `ETag` headers based on
+content hash. Clients sending `If-None-Match: <etag>` get `304 Not Modified` on unchanged
 state. Useful for the bundled web dashboard and for any agent polling
 in a loop.
 
@@ -49,66 +49,35 @@ SeriesRef in the request body as `directory`.
 
 ## Endpoints
 
+The [OpenAPI contract](#openapi-contract) describes the other routes. These
+are not in it:
+
 | Method | Path | Body | Response | Headers |
 |--------|------|------|----------|---------|
 | GET    | `/healthz` | — | `{ok, version, libraryRoot, uptimeMs, startedAt}` | — |
-| GET    | `/api/library/v1` | — | Library summary | ETag |
 | GET    | `/api/library/v1/openapi.json` | — | OpenAPI contract, agent operations only | ETag |
-| GET    | `/api/library/v1/series` | — | Paginated `ListResult` | ETag, query: `status`, `airing`, `tags`, `cursor`, `limit` |
-| GET    | `/api/library/v1/series/{ref}` | — | `Show` (series + episodes) | ETag, query: `episodes`, `status`, `source`, `resolution` |
-| PATCH  | `/api/library/v1/series/{ref}/tags` | `{tags[]}` | `{ref, tags[]}` | — |
-| POST   | `/api/library/v1/series` | `{ref, directory?, ordering?}` | Series spine | — |
-| POST   | `/api/library/v1/series/import` | `{ref, directory, force?, ordering?}` | Series spine | — |
 | POST   | `/api/library/v1/series/{ref}/reset` | `{episode?, trash?, extras?, all?}` | Reset summary | — |
-| POST   | `/api/library/v1/series/{ref}/scan` | `{refresh?, metadataOnly?, ordering?}` | `202 {jobId, kind, statusUrl, streamUrl, submittedAt}` | async |
 | POST   | `/api/library/v1/series/{ref}/stage` | `{episodes[{episode, media, source?, companions?, replace?, attrs?}], trash[], extras[]}` | `202 Job` | async |
-| POST   | `/api/library/v1/series/{ref}/reconcile/plan` | — | `{token, changes[], trashItems[], extras[]}` | — |
-| POST   | `/api/library/v1/series/{ref}/reconcile/apply` | `{token}` | `202 Job` | async |
 | POST   | `/api/library/v1/series/{ref}/reconcile/recover` | `{force?}` | `{directory, cleared, priorHolder?}` | — |
-| POST   | `/api/library/v1/series/resolve` | `{terms[]}` | Resolve candidates | — |
 | GET    | `/api/library/v1/series/{ref}/trash` | — | Trash listing | ETag |
 | GET    | `/api/library/v1/trash` | — | Trash across every indexed series | ETag |
 | POST   | `/api/library/v1/series/{ref}/trash/{ulid}/restore` | — | Trash restore result | — |
 | DELETE | `/api/library/v1/series/{ref}/trash` | — | Trash empty result | — |
 | DELETE | `/api/library/v1/trash` | — | Empty result across every indexed series | — |
 | POST   | `/api/library/v1/reindex` | — | `202 Job` | async |
-| POST   | `/api/library/v1/scan` | `{refresh?, metadataOnly?, ordering?}` | `202 Job` | async |
-| GET    | `/api/library/v1/inbox` | — | Inbox listing | ETag |
-| GET    | `/api/library/v1/jobs/{job}` | — | Job status | — |
-| GET    | `/api/library/v1/jobs/{job}/stream` | — | Server-Sent Events | 30 min max, 250 ms poll interval |
+| POST   | `/api/library/v1/scan` | `{refresh?, metadataOnly?, concurrency?}` | `202 Job` | async |
 
 The body of both `scan` routes and of `reconcile/recover` is optional. An
 empty body means no options; a body without a `Content-Length` (chunked) is
 read like any other. Data after the options, or a cut-off body, answers 400.
 
 Episode stage entries accept optional `attrs`, a flat string map stored on
-the staged media record. `GET /api/library/v1/series/{ref}` returns `attrs` on active
-and staged media records when present; attrs are not queryable or indexed.
-Active and staged media records also expose optional `dimensions` (the raw
-`WIDTHxHEIGHT` value) and `modifiedAt` (the persisted file modification time in
-RFC 3339 format) alongside the folded `resolution` label.
-`GET /api/library/v1/series/{ref}?episodes=...` accepts `ALL`, `NONE`,
-`AIRING_SEASON`, `S<N>`, `S<N>E<E>`, or `S<N>E<A>-<B>`. Empty means `ALL`.
-`AIRING_SEASON` uses the same airing/tail window as list `isAiring` and
-composes with `status`, `source`, and `resolution`.
+the staged media record. Attrs are not queryable or indexed.
 
-The list `status` filter and the show `status`, `source`, and `resolution`
-filters accept comma-separated values, repeated parameters, or both. Segments
-are matched verbatim: spaces are not trimmed and empty segments are not dropped.
-
-Series tags are opaque workflow markers matching
-`[a-z0-9][a-z0-9:_-]{0,63}`. Input is normalized to lowercase before
-validation. `PATCH .../tags` applies plain expressions as additions and
-`!tag` expressions as removals, atomically:
-
-```json
-{"tags":["priority","!maintenance-disabled"]}
-```
-
-`GET /api/library/v1/series?tags=priority%20!maintenance-disabled` applies a
-conjunctive filter: every plain tag must be present and every `!tag` must be
-absent. Multiple `tags` query parameters are concatenated. List and show
-responses expose the stored tag set when non-empty.
+`AIRING_SEASON`, an `episodes` selector of `GET /api/library/v1/series/{ref}`,
+uses the same airing/tail window as list `isAiring`. The list `status` and
+`tags` filters and the show `status`, `source`, and `resolution` filters also
+accept repeated parameters, which the contract does not list.
 
 Handlers live under `internal/server/rest/handler_*.go`. The router
 and middleware chain (CORS, version header, recover) are in
@@ -117,15 +86,14 @@ and middleware chain (CORS, version header, recover) are in
 ## OpenAPI contract
 
 `internal/server/rest/openapi/` holds the hand-written OpenAPI 3.0.3 contract.
-It is the authority for the routes it covers: listing and reading series, scan,
-reconcile plan and apply, and job status. `openapi.yaml` lists the URL paths,
+It is the authority for the routes it covers. `openapi.yaml` lists the URL paths,
 `paths/` has one file per path, and `schemas/` has the components by topic.
 Tests check handler responses against these sources.
 
-The served `openapi.json` holds only the operations with the tag `agent`. The
-service has more routes, and the full contract is not served. The tag limits what
-an agent discovers. It is not access control: every route stays reachable for any
-client that can reach the port.
+The served `openapi.json` holds only the operations with the tag `agent`, without
+the properties marked `x-withheld`. The service has more routes, and the full
+contract is not served. This limits what an agent discovers. It is not access
+control: every route stays reachable for any client that can reach the port.
 
 `make build` and the image build generate the served document in `generated/`,
 and the binary embeds it. It is not committed; `make gen-openapi` builds it alone.
@@ -153,10 +121,8 @@ Mutating long workflows (`scan`, `stage`, `reconcile apply`,
 }
 ```
 
-Poll `statusUrl` or stream `streamUrl` to follow progress. The SSE
-stream emits `progress` events while the job runs and a terminal
-event with the result. The stream caps at 30 minutes and polls every
-250 ms internally.
+Poll `statusUrl` or stream `streamUrl` to follow progress. The stream
+checks the job every 250 ms.
 
 At most one job runs per series, and at most one library-wide job
 (`reindex` or library `scan`) runs at a time. A submission that meets a

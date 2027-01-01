@@ -85,3 +85,44 @@ get:
         application/json:
           schema:
             $ref: "../schemas/errors.yaml#/Error"
+
+post:
+  operationId: add_series
+  tags: [series, agent]
+  description: |-
+    Add a new series to the library.
+
+    Creates the series directory and writes its metadata from the provider. The
+    ref must be exact: call resolve_series first if you only have a title. Use
+    import_series instead when the directory already exists.
+
+    This is not idempotent: a second call for the same ref conflicts.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/library.yaml#/AddRequest"
+  responses:
+    "201":
+      description: The series is tracked now. It has no media yet.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/library.yaml#/AddResult"
+    "400":
+      description: A malformed request body, ref or directory name.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "409":
+      description: The directory exists already, or the library tracks this ref (conflict).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "422":
+      $ref: "../schemas/errors.yaml#/UnsupportedProvider"
+    "500":
+      $ref: "../schemas/errors.yaml#/ProviderFailure"

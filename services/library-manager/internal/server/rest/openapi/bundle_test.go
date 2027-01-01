@@ -2,8 +2,10 @@ package openapi
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -29,9 +31,21 @@ func TestGenerate_AgentOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"apply_series_reconcile", "get_job", "get_series", "list_series", "plan_series_reconcile", "scan_series"}
+	want := []string{
+		"add_series", "apply_series_reconcile", "get_job", "get_series", "import_series", "list_inbox", "list_series",
+		"plan_series_reconcile", "resolve_series", "scan_series", "update_series_tags",
+	}
 	if got := slices.Sorted(maps.Keys(operations(doc))); !slices.Equal(got, want) {
 		t.Errorf("operations = %v, want %v", got, want)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "openapi.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, withheld := range []string{"force", withheldKey} {
+		if strings.Contains(string(raw), withheld) {
+			t.Errorf("the document for agents contains %q", withheld)
+		}
 	}
 }
 

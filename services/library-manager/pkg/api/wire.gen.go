@@ -34,10 +34,55 @@ const (
 	ListStatusUntracked  ListStatus = "untracked"
 )
 
+// AddRequest defines model for AddRequest.
+type AddRequest struct {
+	// Directory Name of the new series directory. Omit it to derive the name from the preferred title.
+	Directory string `json:"directory,omitempty"`
+
+	// Ordering Episode ordering to pin the series to: default, official, dvd, absolute, alternate or regional. Omit it for the provider's default.
+	Ordering string `json:"ordering,omitempty"`
+
+	// Ref Exact metadata ref, provider:id.
+	//
+	// Example: tvdb:370070
+	Ref string `json:"ref"`
+}
+
+// AddResult defines model for AddResult.
+type AddResult struct {
+	// Directory Name of the series directory. Not usable as a ref.
+	Directory      refs.Series `json:"directory"`
+	PreferredTitle string      `json:"preferredTitle"`
+
+	// Ref Metadata ref, the address of the series from now on.
+	Ref refs.Metadata `json:"ref"`
+}
+
 // ApplyRequest defines model for ApplyRequest.
 type ApplyRequest struct {
 	// Token Token returned by plan_series_reconcile.
 	Token string `json:"token"`
+}
+
+// Candidate defines model for Candidate.
+type Candidate struct {
+	CanonicalTitle string `json:"canonicalTitle,omitempty"`
+
+	// Evidence Which term matched the candidate, and how.
+	Evidence   []Evidence `json:"evidence,omitempty"`
+	FirstAired string     `json:"firstAired,omitempty"`
+
+	// Genres Usually present only when there is more than one candidate.
+	Genres             []string `json:"genres,omitempty"`
+	OriginalCountry    string   `json:"originalCountry,omitempty"`
+	OriginalLanguage   string   `json:"originalLanguage,omitempty"`
+	PosterThumbnailURL string   `json:"posterThumbnailUrl,omitempty"`
+	PosterURL          string   `json:"posterUrl,omitempty"`
+	PreferredTitle     string   `json:"preferredTitle"`
+
+	// Ref Metadata ref to pass to the other operations.
+	Ref  refs.Metadata `json:"ref"`
+	Year int           `json:"year,omitempty"`
 }
 
 // CompanionShow defines model for Companion.
@@ -89,6 +134,68 @@ type ErrorEnvelope struct {
 	// Kind Stable error code, for example invalid_ref, not_found, busy or internal.
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
+}
+
+// Evidence defines model for Evidence.
+type Evidence struct {
+	// Annotations Quality of the match: full_match, token_match or partial_match.
+	Annotations []string `json:"annotations,omitempty"`
+
+	// MatchSource Provider field that matched.
+	MatchSource string `json:"matchSource,omitempty"`
+
+	// Rank Position in the provider's own result, from 0.
+	Rank int    `json:"rank"`
+	Term string `json:"term"`
+}
+
+// ImportRequest defines model for ImportRequest.
+type ImportRequest struct {
+	// Directory Name of the existing directory under the library root.
+	Directory string `json:"directory"`
+
+	// Force Overwrite the metadata of a directory that is already tracked. Tags stay. Recorded media come back with the next scan, staged entries are lost for good.
+	Force bool `json:"force,omitempty"`
+
+	// Ordering Episode ordering to pin the series to: default, official, dvd, absolute, alternate or regional. Omit it for the provider's default.
+	Ordering string `json:"ordering,omitempty"`
+
+	// Ref Exact metadata ref, provider:id, to bind to the directory.
+	//
+	// Example: tvdb:370070
+	Ref string `json:"ref"`
+}
+
+// InboxEntry defines model for InboxEntry.
+type InboxEntry struct {
+	// Path inbox:<rel> selector.
+	Path       string `json:"path"`
+	Kind       string `json:"kind"`
+	ModifiedAt string `json:"modifiedAt,omitempty"`
+
+	// SizeBytes Size of a file. Omitted for anything else and for an empty file.
+	SizeBytes int64 `json:"sizeBytes,omitempty"`
+
+	// SymlinkTarget Literal target of a symlink. It may point outside the inbox.
+	SymlinkTarget string `json:"symlinkTarget,omitempty"`
+}
+
+// InboxList defines model for InboxList.
+type InboxList struct {
+	// ElidedCount Number of entries that were cut.
+	ElidedCount int `json:"elidedCount,omitempty"`
+
+	// Entries Newest first.
+	Entries []InboxEntry `json:"entries"`
+
+	// Hint Ways to narrow a truncated listing. The text calls the name_glob parameter nameGlob.
+	Hint []string `json:"hint,omitempty"`
+
+	// Path inbox:<rel> selector of the listed path. Empty for the inbox root.
+	Path string `json:"path"`
+
+	// Truncated True when limit cut the listing. Omitted when false.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // JobStatus defines model for Job.
@@ -150,6 +257,19 @@ type JobAccepted struct {
 
 // JobKind defines model for JobKind.
 type JobKind = string
+
+// LibraryResponse defines model for LibraryResponse.
+type LibraryResponse struct {
+	// LibraryRoot Absolute path on the server, not a selector.
+	LibraryRoot string `json:"libraryRoot"`
+
+	// SeriesCount Rows in the library index, including untracked directories.
+	SeriesCount int `json:"seriesCount"`
+
+	// StartedAt When the server started.
+	StartedAt time.Time `json:"startedAt"`
+	UptimeMs  int64     `json:"uptimeMs"`
+}
 
 // MediaShow defines model for Media.
 type MediaShow struct {
@@ -298,6 +418,20 @@ type ReconcilePlanDetail struct {
 type ReindexResult struct {
 	// Items Number of rows in the rebuilt index.
 	Items int `json:"items"`
+}
+
+// Resolution defines model for Resolution.
+type Resolution struct {
+	// Candidates Matches, best first. Empty when nothing matched. More than one means the terms are ambiguous and the caller has to pick.
+	Candidates []Candidate `json:"candidates"`
+}
+
+// ResolveRequest defines model for ResolveRequest.
+type ResolveRequest struct {
+	// Terms Titles, each matched on its own as free text, or one exact ref like tvdb:370070. An exact ref cannot be combined with other terms.
+	//
+	// Example: ["Ascendance of a Bookworm"]
+	Terms []string `json:"terms"`
 }
 
 // ScanAllResult Result of a library-wide scan_all job.
@@ -491,6 +625,15 @@ type ListRow struct {
 // ListStatus complete: every aired regular episode has active or staged media. incomplete: one has neither, or there are no regular episodes. Specials do not count, so a complete series may lack one. error: the series could not be read. untracked: a directory Kura does not manage.
 type ListStatus string
 
+// SeriesTags defines model for SeriesTags.
+type SeriesTags struct {
+	// Ref Metadata ref.
+	Ref refs.Metadata `json:"ref"`
+
+	// Tags The resulting tag set.
+	Tags []string `json:"tags"`
+}
+
 // StageResult Result of a stage job.
 type StageResult struct {
 	Episodes []StageEpisodeResult `json:"episodes"`
@@ -557,4 +700,12 @@ type TrashItemShow struct {
 	// Path series:<rel> selector.
 	Path      string `json:"path"`
 	SizeBytes int64  `json:"sizeBytes"`
+}
+
+// TagUpdate defines model for TagUpdate.
+type TagUpdate struct {
+	// Tags Changes, not the final state: a plain tag adds it, a !tag removes it. Tags are lower-cased and then have to match [a-z0-9][a-z0-9:_-]{0,63}.
+	//
+	// Example: ["priority:high","!maintenance:requested"]
+	Tags []string `json:"tags"`
 }

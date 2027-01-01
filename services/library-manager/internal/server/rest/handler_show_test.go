@@ -16,32 +16,6 @@ import (
 	"github.com/wyvernzora/kura/services/library-manager/internal/storage/seriesfile"
 )
 
-func TestHandleShow_NotFound(t *testing.T) {
-	srv := newTestServer(t)
-	// Valid metadata-ref shape, not in index.
-	req := httptest.NewRequest(http.MethodGet, "/api/library/v1/series/tvdb:999999999", http.NoBody)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status: got %d want 404, body=%s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestHandleShow_RejectsSeriesRefForm(t *testing.T) {
-	srv := newTestServer(t)
-	// Bare directory name = SeriesRef shape. Per Product.md
-	// "Selectors, not paths," resource paths only accept metadata
-	// refs. Server must reject with 400 invalid_ref.
-	req := httptest.NewRequest(http.MethodGet, "/api/library/v1/series/Frieren", http.NoBody)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status: got %d want 400, body=%s", rec.Code, rec.Body.String())
-	}
-}
-
 func TestHandleShow_EpisodesNoneReturns200(t *testing.T) {
 	srv := newTestServer(t)
 	ref, err := refs.ParseSeries("Show")
@@ -82,36 +56,6 @@ func TestHandleShow_EpisodesNoneReturns200(t *testing.T) {
 	}
 	if body.Seasons == nil || len(body.Seasons) != 0 {
 		t.Fatalf("seasons = %#v, want empty array", body.Seasons)
-	}
-}
-
-func TestHandleLibrary_Returns200(t *testing.T) {
-	srv := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/library/v1", http.NoBody)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status: got %d want 200", rec.Code)
-	}
-	var resp libraryResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if resp.LibraryRoot == "" {
-		t.Errorf("libraryRoot empty")
-	}
-}
-
-func TestHandleResolve_RejectsEmptyTerms(t *testing.T) {
-	srv := newTestServer(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/library/v1/series/resolve", http.NoBody)
-	req.Body = http.NoBody
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status: got %d want 400", rec.Code)
 	}
 }
 

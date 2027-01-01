@@ -1,0 +1,42 @@
+patch:
+  operationId: update_series_tags
+  tags: [series, agent]
+  description: |-
+    Add and remove workflow tags on a series.
+
+    All changes of one call are made together or not at all. Kura gives tags no
+    meaning. The convention is namespaced: priority:high, priority:low,
+    maintenance:requested, maintenance:disabled. A new series starts with
+    maintenance:requested.
+  parameters:
+    - $ref: "../schemas/series.yaml#/SeriesRef"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/library.yaml#/TagUpdate"
+  responses:
+    "200":
+      description: The resulting tags.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/library.yaml#/SeriesTags"
+    "400":
+      $ref: "../schemas/errors.yaml#/BadSeriesRequest"
+    "404":
+      $ref: "../schemas/series.yaml#/SeriesNotFound"
+    "409":
+      $ref: "../schemas/errors.yaml#/SeriesHeld"
+    "422":
+      description: >-
+        A malformed tag, no tags, a tag that is both added and removed, or more
+        than 64 tags in the request or as the result (invalid_tag). Nothing
+        changed.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

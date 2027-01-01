@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +23,10 @@ import (
 // discovers; it is not access control.
 const agentTag = "agent"
 
+// withheldKey marks a schema property that agents must not see. The full
+// document describes it, the one for agents does not have it.
+const withheldKey = "x-withheld"
+
 // Generate writes the document the service embeds to openapi.json in dir. It
 // holds only the agent operations of the document at root.
 func Generate(root, dir string) error {
@@ -34,7 +39,8 @@ func Generate(root, dir string) error {
 
 // Bundle resolves the multi-file document at root into one self-contained JSON
 // document. agentOnly drops every operation without the agent tag, and it does
-// so first, so that components only those operations use are never pulled in.
+// so first, so that components only those operations use are never pulled in. It
+// also drops the properties marked as withheld.
 func Bundle(root string, agentOnly bool) ([]byte, error) {
 	loader := openapi3.NewLoader()
 	loader.IsExternalRefsAllowed = true
@@ -67,6 +73,9 @@ func Bundle(root string, agentOnly bool) ([]byte, error) {
 	if conflict != nil {
 		return nil, conflict
 	}
+	if agentOnly {
+		dropWithheldProperties(doc.Components.Schemas)
+	}
 	if err := doc.Validate(context.Background()); err != nil {
 		return nil, err
 	}
@@ -83,5 +92,15 @@ func keepAgentOperations(paths *openapi3.Paths) {
 		if len(item.Operations()) == 0 {
 			paths.Delete(path)
 		}
+	}
+}
+
+// dropWithheldProperties handles the properties of named schemas, which is
+// where every request body of the contract has them.
+func dropWithheldProperties(schemas openapi3.Schemas) {
+	for _, schema := range schemas {
+		maps.DeleteFunc(schema.Value.Properties, func(_ string, property *openapi3.SchemaRef) bool {
+			return property.Value.Extensions[withheldKey] == true
+		})
 	}
 }

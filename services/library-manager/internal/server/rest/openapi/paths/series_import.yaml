@@ -1,0 +1,48 @@
+post:
+  operationId: import_series
+  tags: [series, agent]
+  description: |-
+    Adopt an existing untracked directory as a series.
+
+    The directory must already exist under the library root and must not be
+    tracked yet. Binds the ref to it and writes the metadata from the provider.
+    The files are not read: call scan_series next to record the media.
+
+    Overwriting the metadata of a tracked series is operator work.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../schemas/library.yaml#/ImportRequest"
+  responses:
+    "201":
+      description: The series is tracked now.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/library.yaml#/AddResult"
+    "400":
+      description: A malformed request body, ref or directory name.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "404":
+      description: The directory does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "409":
+      description: >-
+        The directory is already tracked, or the ref belongs to another one
+        (conflict), or the series holds the claim of an apply (busy).
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "422":
+      $ref: "../schemas/errors.yaml#/UnsupportedProvider"
+    "500":
+      $ref: "../schemas/errors.yaml#/ProviderFailure"

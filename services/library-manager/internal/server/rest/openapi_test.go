@@ -157,15 +157,19 @@ func (c *contract) checkResponse(t *testing.T, op documentedOperation, rec *http
 		}
 	}
 	c.seen[fmt.Sprintf("%s %d", op.OperationID, rec.Code)] = true
-	content := documented.Value.Content.Get("application/json")
-	if content == nil {
+	if len(documented.Value.Content) == 0 {
 		if rec.Body.Len() != 0 {
 			t.Fatalf("%s %d: undocumented body %s", op.OperationID, rec.Code, rec.Body.String())
 		}
 		return nil
 	}
-	if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/json") {
-		t.Errorf("%s %d: Content-Type = %q", op.OperationID, rec.Code, got)
+	contentType := rec.Header().Get("Content-Type")
+	content := documented.Value.Content.Get(contentType)
+	if content == nil {
+		t.Fatalf("%s %d: undocumented Content-Type %q", op.OperationID, rec.Code, contentType)
+	}
+	if !strings.HasPrefix(contentType, "application/json") {
+		return nil
 	}
 	var value map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &value); err != nil {
@@ -204,8 +208,8 @@ func (c *contract) await(t *testing.T, srv *Server, ack map[string]any, wantStat
 	return nil
 }
 
-// contractProvider serves one series. A non-nil gate blocks GetSeries until it
-// is closed.
+// contractProvider knows every series but 404 and adds the ordering it is asked
+// for to the title. A non-nil gate blocks GetSeries until it is closed.
 type contractProvider struct {
 	provider.Source
 	gate chan struct{}
@@ -213,7 +217,7 @@ type contractProvider struct {
 
 func (*contractProvider) Key() string { return "tvdb" }
 
-func (p *contractProvider) GetSeries(ctx context.Context, id, _ string) (provider.Series, error) {
+func (p *contractProvider) GetSeries(ctx context.Context, id, ordering string) (provider.Series, error) {
 	if p.gate != nil {
 		select {
 		case <-p.gate:
@@ -221,9 +225,11 @@ func (p *contractProvider) GetSeries(ctx context.Context, id, _ string) (provide
 			return provider.Series{}, ctx.Err()
 		}
 	}
-	if id != "1" {
-		return provider.Series{}, provider.ErrNotFound
+	summary, err := p.GetSeriesSummary(ctx, id)
+	if err != nil {
+		return provider.Series{}, err
 	}
+	summary.PreferredTitle = textnorm.NFC("Show" + ordering)
 	episode := func(number int, aired string) provider.Episode {
 		ref, err := refs.NewEpisode(1, number)
 		if err != nil {
@@ -231,19 +237,35 @@ func (p *contractProvider) GetSeries(ctx context.Context, id, _ string) (provide
 		}
 		return provider.Episode{Ref: ref, Aired: aired, PreferredTitle: textnorm.NFC("Preferred"), CanonicalTitle: textnorm.NFC("Canonical")}
 	}
-	poster := provider.Artwork{URL: "https://example.com/p.jpg", ThumbnailURL: "https://example.com/t.jpg", Language: "en"}
 	return provider.Series{
-		SeriesSummary: provider.SeriesSummary{
-			MetadataRef:    "tvdb:1",
-			PreferredTitle: textnorm.NFC("Show"),
-			CanonicalTitle: textnorm.NFC("Canonical Show"),
-			Poster:         poster,
-		},
+		SeriesSummary: summary,
 		Seasons: []provider.Season{{Number: 1, Episodes: []provider.Episode{
 			episode(1, "2020-01-01"), episode(2, "2020-01-08"), episode(3, "2099-01-01"),
 		}}},
-		Poster: poster,
+		Poster: summary.Poster,
 	}, nil
+}
+
+func (*contractProvider) GetSeriesSummary(_ context.Context, id string) (provider.SeriesSummary, error) {
+	if id == "404" {
+		return provider.SeriesSummary{}, provider.ErrNotFound
+	}
+	return provider.SeriesSummary{
+		MetadataRef:    refs.Metadata("tvdb:" + id),
+		PreferredTitle: textnorm.NFC("Show"),
+		CanonicalTitle: textnorm.NFC("Canonical Show"),
+		Year:           2020,
+		FirstAired:     "2020-01-01",
+		Genres:         []string{"Animation"},
+		Poster:         provider.Artwork{URL: "https://example.com/p.jpg", ThumbnailURL: "https://example.com/t.jpg", Language: "en"},
+	}, nil
+}
+
+func (p *contractProvider) Search(ctx context.Context, _ textnorm.NFCString, _ provider.SearchOptions) ([]provider.SearchResult, error) {
+	first, _ := p.GetSeriesSummary(ctx, "1")
+	second, _ := p.GetSeriesSummary(ctx, "5")
+	first.Genres, second.Genres = nil, nil
+	return []provider.SearchResult{{SeriesSummary: first, MatchSource: "title"}, {SeriesSummary: second}}, nil
 }
 
 type contractInspector struct{}
@@ -402,14 +424,28 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 		}
 	}
 
+	// The stream replays how a job ended, after its last progress.
+	for id, want := range map[any]string{
+		applied["jobId"]: "\n\nevent: result\ndata: {",
+		spent["jobId"]:   "event: error\ndata: {",
+	} {
+		stream := serve(srv, http.MethodGet, fmt.Sprintf("/api/library/v1/jobs/%s/stream", id), "")
+		c.checkResponse(t, operations(c.doc)["stream_job"], stream)
+		if !strings.Contains(stream.Body.String(), want) {
+			t.Errorf("stream = %s, want %s", stream.Body, want)
+		}
+	}
+
 	checkListContract(t, c, srv)
 	checkShowContract(t, c, srv)
+	checkInboxContract(t, c, srv)
+	checkExchanges(t, c, srv)
 	checkErrorContract(t, c, srv)
 	checkServerFailures(t, c, srv)
 	checkNotReady(t, c)
 
 	// No route can be made to return these through its public inputs.
-	c.checkCoverage(t, "apply_series_reconcile 500", "get_job 500", "list_series 500", "scan_series 500")
+	c.checkCoverage(t, "apply_series_reconcile 500", "list_series 500", "scan_series 500")
 }
 
 func checkListContract(t *testing.T, c *contract, srv *Server) {
@@ -435,7 +471,7 @@ func checkListContract(t *testing.T, c *contract, srv *Server) {
 	if page := c.call(t, srv, "list_series", http.StatusOK, list+"?limit=1&status=complete,error&cursor="+cursor, ""); page["dataChanged"] != true {
 		t.Errorf("cursor of another query = %v, want dataChanged", page)
 	}
-	page := c.call(t, srv, "list_series", http.StatusOK, list+"?status=complete&airing=false&tags=priority:high+!other", "")
+	page := c.call(t, srv, "list_series", http.StatusOK, list+"?status=complete&airing=false&tags=Priority:HIGH+!other", "")
 	if len(page["items"].([]any)) != 1 {
 		t.Errorf("filtered list = %v, want one row", page)
 	}
@@ -463,6 +499,94 @@ func checkShowContract(t *testing.T, c *contract, srv *Server) {
 	c.call(t, srv, "get_series", http.StatusInternalServerError, "/api/library/v1/series/tvdb:404?preview=true", "")
 }
 
+func checkInboxContract(t *testing.T, c *contract, srv *Server) {
+	t.Helper()
+	const pack = "/api/library/v1/inbox?path=pack"
+	for _, rel := range []string{"pack/a.mkv", "pack/b.txt", "pack/.c.mkv", "pack/sub/d.mkv", "pack/sub/deep/e.mkv"} {
+		writeInboxFile(t, srv.deps.Workflow.InboxRoot, rel)
+	}
+	for query, want := range map[string]string{
+		"":                               "inbox:pack/a.mkv inbox:pack/b.txt inbox:pack/sub",
+		"&kind=dir":                      "inbox:pack/sub",
+		"&kind=symlink":                  "",
+		"&name_glob=*.txt":               "inbox:pack/b.txt",
+		"&include_hidden=true":           "inbox:pack/.c.mkv inbox:pack/a.mkv inbox:pack/b.txt inbox:pack/sub",
+		"&recursive=true&kind=file":      "inbox:pack/a.mkv inbox:pack/b.txt inbox:pack/sub/d.mkv inbox:pack/sub/deep/e.mkv",
+		"&recursive=1&depth=2&kind=file": "inbox:pack/a.mkv inbox:pack/b.txt inbox:pack/sub/d.mkv",
+	} {
+		var got []string
+		for _, entry := range c.call(t, srv, "list_inbox", http.StatusOK, pack+query, "")["entries"].([]any) {
+			got = append(got, entry.(map[string]any)["path"].(string))
+		}
+		slices.Sort(got)
+		if strings.Join(got, " ") != want {
+			t.Errorf("inbox %q = %v, want %s", query, got, want)
+		}
+	}
+	c.checkNotModified(t, srv, "list_inbox", pack)
+	c.checkNotModified(t, srv, "list_inbox", "/api/library/v1/inbox")
+}
+
+// checkExchanges sends one request after the other. Each answer has to contain
+// want.
+func checkExchanges(t *testing.T, c *contract, srv *Server) {
+	t.Helper()
+	const library, list, inbox = "/api/library/v1", "/api/library/v1/series", "/api/library/v1/inbox"
+	for _, exchange := range []struct {
+		id           string
+		status       int
+		target, body string
+		want         string
+	}{
+		{"get_library", 200, library, "", fmt.Sprintf(`"libraryRoot":%q,"seriesCount":3`, srv.deps.Workflow.LibRoot)},
+
+		{"list_inbox", 200, inbox, "", `"inbox:pack"`},
+		{"list_inbox", 200, inbox + "?path=pack&limit=1", "", `"truncated":true`},
+		{"list_inbox", 400, inbox + "?depth=-1", "", ""},
+		{"list_inbox", 400, inbox + "?limit=abc", "", ""},
+		{"list_inbox", 400, inbox + "?limit=99999", "", "5000"},
+		{"list_inbox", 400, inbox + "?path=../etc", "", ""},
+		{"list_inbox", 404, inbox + "?path=missing", "", ""},
+		{"list_inbox", 500, inbox + "?kind=bogus", "", ""},
+
+		{"resolve_series", 200, list + "/resolve", `{"terms":["Show"]}`, `"genres":["Animation"]`},
+		{"resolve_series", 200, list + "/resolve", `{"terms":["tvdb:404"]}`, `{"candidates":[]}`},
+		{"resolve_series", 400, list + "/resolve", `{"terms":[]}`, "terms"},
+		{"resolve_series", 400, list + "/resolve", "", "invalid request body"},
+		{"resolve_series", 400, list + "/resolve", `{"terms":"Show"}`, `"kind":"invalid_ref","message":"invalid request body`},
+		{"resolve_series", 500, list + "/resolve", `{"terms":["tvdb:1","Show"]}`, "conflicting"},
+
+		{"add_series", 201, list, `{"ref":"tvdb:5","directory":"New","ordering":"dvd"}`, `{"directory":"New","preferredTitle":"Showdvd","ref":"tvdb:5"}`},
+		{"add_series", 400, list, `{"ref":"bogus"}`, "ref"},
+		{"add_series", 400, list, `{"ref":"tvdb:6","directory":"a/b"}`, "directory"},
+		{"add_series", 409, list, `{"ref":"tvdb:6"}`, "Show"},
+		{"add_series", 409, list, `{"ref":"tvdb:1","directory":"Other"}`, "tvdb:1"},
+		{"add_series", 422, list, `{"ref":"other:1"}`, "unsupported_provider"},
+		{"add_series", 500, list, `{"ref":"tvdb:404"}`, ""},
+
+		{"import_series", 400, list + "/import", `{"ref":"bogus","directory":"Untracked"}`, "ref"},
+		{"import_series", 400, list + "/import", `{"ref":"tvdb:6"}`, "directory is required"},
+		{"import_series", 404, list + "/import", `{"ref":"tvdb:6","directory":"Missing"}`, ""},
+		{"import_series", 422, list + "/import", `{"ref":"other:1","directory":"Untracked"}`, "unsupported_provider"},
+		{"import_series", 500, list + "/import", `{"ref":"tvdb:404","directory":"Untracked"}`, ""},
+		{"import_series", 201, list + "/import", `{"ref":"tvdb:6","directory":"Untracked","ordering":"dvd"}`, `{"directory":"Untracked","preferredTitle":"Showdvd","ref":"tvdb:6"}`},
+		{"import_series", 409, list + "/import", `{"ref":"tvdb:1","directory":"Show"}`, ""},
+		{"import_series", 201, list + "/import", `{"ref":"tvdb:1","directory":"Show","force":true}`, `"Show"`},
+
+		{"update_series_tags", 200, showPath + "/tags", `{"tags":["Priority:Low","!priority:HIGH"]}`, `{"ref":"tvdb:1","tags":["priority:low"]}`},
+		{"update_series_tags", 400, showPath + "/tags", `{"add":["a"]}`, ""},
+		{"update_series_tags", 422, showPath + "/tags", `{"tags":["not valid"]}`, "invalid_tag"},
+	} {
+		got, err := json.Marshal(c.call(t, srv, exchange.id, exchange.status, exchange.target, exchange.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(got), exchange.want) {
+			t.Errorf("%s %s = %s, want %s", exchange.id, exchange.body, got, exchange.want)
+		}
+	}
+}
+
 func checkErrorContract(t *testing.T, c *contract, srv *Server) {
 	t.Helper()
 	for id, route := range map[string]struct{ suffix, body string }{
@@ -470,14 +594,20 @@ func checkErrorContract(t *testing.T, c *contract, srv *Server) {
 		"scan_series":            {"/scan", ""},
 		"plan_series_reconcile":  {"/reconcile/plan", ""},
 		"apply_series_reconcile": {"/reconcile/apply", `{"token":"abc"}`},
+		"update_series_tags":     {"/tags", `{"tags":["a"]}`},
 	} {
 		c.call(t, srv, id, http.StatusBadRequest, "/api/library/v1/series/bogus"+route.suffix, route.body)
 		c.call(t, srv, id, http.StatusNotFound, "/api/library/v1/series/tvdb:404"+route.suffix, route.body)
 	}
 	c.call(t, srv, "apply_series_reconcile", http.StatusBadRequest, showPath+"/reconcile/apply", `{"token":""}`)
 	c.call(t, srv, "apply_series_reconcile", http.StatusBadRequest, showPath+"/reconcile/apply", `{"token":"abc","unknown":1}`)
-	c.call(t, srv, "get_job", http.StatusBadRequest, "/api/library/v1/jobs/b@d", "")
-	c.call(t, srv, "get_job", http.StatusNotFound, "/api/library/v1/jobs/missing", "")
+	// A job history whose header was cut off.
+	writeInboxFile(t, srv.deps.Workflow.LibRoot, ".kura/jobs/broken.jsonl")
+	for id, suffix := range map[string]string{"get_job": "", "stream_job": "/stream"} {
+		c.call(t, srv, id, http.StatusBadRequest, "/api/library/v1/jobs/b@d"+suffix, "")
+		c.call(t, srv, id, http.StatusNotFound, "/api/library/v1/jobs/missing"+suffix, "")
+		c.call(t, srv, id, http.StatusInternalServerError, "/api/library/v1/jobs/broken"+suffix, "")
+	}
 }
 
 // checkServerFailures covers a series that another operation holds and one
@@ -490,13 +620,21 @@ func checkServerFailures(t *testing.T, c *contract, srv *Server) {
 		Metadata:   "tvdb:2",
 		InProgress: &holder,
 	})
-	c.call(t, srv, "plan_series_reconcile", http.StatusConflict, "/api/library/v1/series/tvdb:2/reconcile/plan", "")
+	routes := map[string]struct{ suffix, body string }{
+		"plan_series_reconcile": {"/reconcile/plan", ""},
+		"update_series_tags":    {"/tags", `{"tags":["a"]}`},
+	}
+	for id, route := range routes {
+		c.call(t, srv, id, http.StatusConflict, "/api/library/v1/series/tvdb:2"+route.suffix, route.body)
+	}
 
 	corrupt := filepath.Join(paths.SeriesDir(srv.deps.Workflow.LibRoot, mustSeriesRef(t, "Held")), ".kura", "series.json")
 	if err := os.WriteFile(corrupt, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c.call(t, srv, "plan_series_reconcile", http.StatusInternalServerError, "/api/library/v1/series/tvdb:2/reconcile/plan", "")
+	for id, route := range routes {
+		c.call(t, srv, id, http.StatusInternalServerError, "/api/library/v1/series/tvdb:2"+route.suffix, route.body)
+	}
 	c.call(t, srv, "get_series", http.StatusInternalServerError, "/api/library/v1/series/tvdb:2", "")
 }
 
@@ -519,6 +657,8 @@ func checkNotReady(t *testing.T, c *contract) {
 	if err := index.WaitReady(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	// The library is empty.
+	c.checkNotModified(t, srv, "list_series", "/api/library/v1/series")
 }
 
 // checkNotModified repeats a read with the ETag it returned.

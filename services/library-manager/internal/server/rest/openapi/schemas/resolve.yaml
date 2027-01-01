@@ -1,0 +1,79 @@
+ResolveRequest:
+  type: object
+  additionalProperties: false
+  required: [terms]
+  properties:
+    terms:
+      type: array
+      minItems: 1
+      maxItems: 10
+      description: >-
+        Titles, each matched on its own as free text, or one exact ref like
+        tvdb:370070. An exact ref cannot be combined with other terms.
+      items:
+        type: string
+      example: [Ascendance of a Bookworm]
+
+Resolution:
+  type: object
+  required: [candidates]
+  properties:
+    candidates:
+      type: array
+      description: >-
+        Matches, best first. Empty when nothing matched. More than one means the
+        terms are ambiguous and the caller has to pick.
+      items:
+        $ref: "#/Candidate"
+
+Candidate:
+  type: object
+  required: [ref, preferredTitle]
+  properties:
+    ref:
+      type: string
+      description: Metadata ref to pass to the other operations.
+    preferredTitle:
+      type: string
+    canonicalTitle:
+      type: string
+    year:
+      type: integer
+    firstAired:
+      type: string
+    originalLanguage:
+      type: string
+    originalCountry:
+      type: string
+    genres:
+      type: array
+      description: Usually present only when there is more than one candidate.
+      items:
+        type: string
+    posterUrl:
+      type: string
+    posterThumbnailUrl:
+      type: string
+    evidence:
+      type: array
+      description: Which term matched the candidate, and how.
+      items:
+        $ref: "#/Evidence"
+
+Evidence:
+  type: object
+  required: [term, rank]
+  properties:
+    term:
+      type: string
+    rank:
+      type: integer
+      description: Position in the provider's own result, from 0.
+    matchSource:
+      type: string
+      description: Provider field that matched.
+    annotations:
+      type: array
+      description: "Quality of the match: full_match, token_match or partial_match."
+      items:
+        type: string

@@ -3,24 +3,16 @@ package rest
 import (
 	"net/http"
 	"time"
-)
 
-// libraryResponse is the GET /api/library/v1 body. Server-level
-// summary independent of any series. Used by WebUI dashboard chrome
-// + CLI library introspection.
-type libraryResponse struct {
-	LibraryRoot string    `json:"libraryRoot"`
-	SeriesCount int       `json:"seriesCount"`
-	StartedAt   time.Time `json:"startedAt"`
-	UptimeMs    int64     `json:"uptimeMs"`
-}
+	"github.com/wyvernzora/kura/services/library-manager/pkg/api"
+)
 
 func (s *Server) handleLibrary(w http.ResponseWriter, r *http.Request) {
 	count := 0
 	if s.deps.Workflow.Index != nil {
 		count = s.deps.Workflow.Index.Len()
 	}
-	writeJSON(w, http.StatusOK, libraryResponse{
+	writeJSON(w, http.StatusOK, api.LibraryResponse{
 		LibraryRoot: s.deps.Workflow.LibRoot,
 		SeriesCount: count,
 		StartedAt:   s.startedAt,

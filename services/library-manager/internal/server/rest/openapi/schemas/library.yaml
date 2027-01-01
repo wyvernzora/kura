@@ -1,0 +1,105 @@
+LibraryResponse:
+  type: object
+  required: [libraryRoot, seriesCount, startedAt, uptimeMs]
+  properties:
+    libraryRoot:
+      type: string
+      description: Absolute path on the server, not a selector.
+    seriesCount:
+      type: integer
+      description: Rows in the library index, including untracked directories.
+    startedAt:
+      type: string
+      format: date-time
+      description: When the server started.
+    uptimeMs:
+      type: integer
+      format: int64
+
+AddRequest:
+  type: object
+  additionalProperties: false
+  required: [ref]
+  properties:
+    ref:
+      type: string
+      description: Exact metadata ref, provider:id.
+      example: tvdb:370070
+    directory:
+      type: string
+      description: >-
+        Name of the new series directory. Omit it to derive the name from the
+        preferred title.
+    ordering:
+      type: string
+      description: >-
+        Episode ordering to pin the series to: default, official, dvd,
+        absolute, alternate or regional. Omit it for the provider's default.
+
+ImportRequest:
+  type: object
+  additionalProperties: false
+  required: [ref, directory]
+  properties:
+    ref:
+      type: string
+      description: Exact metadata ref, provider:id, to bind to the directory.
+      example: tvdb:370070
+    directory:
+      type: string
+      description: Name of the existing directory under the library root.
+    ordering:
+      type: string
+      description: >-
+        Episode ordering to pin the series to: default, official, dvd,
+        absolute, alternate or regional. Omit it for the provider's default.
+    force:
+      x-withheld: true
+      type: boolean
+      description: >-
+        Overwrite the metadata of a directory that is already tracked. Tags
+        stay. Recorded media come back with the next scan, staged entries are
+        lost for good.
+
+AddResult:
+  type: object
+  required: [ref, directory, preferredTitle]
+  properties:
+    ref:
+      type: string
+      description: Metadata ref, the address of the series from now on.
+    directory:
+      type: string
+      description: Name of the series directory. Not usable as a ref.
+    preferredTitle:
+      type: string
+
+TagUpdate:
+  type: object
+  additionalProperties: false
+  required: [tags]
+  properties:
+    tags:
+      type: array
+      minItems: 1
+      maxItems: 64
+      description: >-
+        Changes, not the final state: a plain tag adds it, a !tag removes it.
+        Tags are lower-cased and then have to match
+        [a-z0-9][a-z0-9:_-]{0,63}.
+      items:
+        type: string
+      example: [priority:high, "!maintenance:requested"]
+
+SeriesTags:
+  type: object
+  required: [ref, tags]
+  properties:
+    ref:
+      type: string
+      description: Metadata ref.
+    tags:
+      type: array
+      description: The resulting tag set.
+      items:
+        type: string

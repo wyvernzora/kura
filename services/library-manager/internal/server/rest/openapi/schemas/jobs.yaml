@@ -3,6 +3,29 @@ JobId:
   schema:
     type: string
 
+JobParameter:
+  name: job
+  in: path
+  required: true
+  description: The jobId returned when the job was started.
+  schema:
+    type: string
+    pattern: "^[a-zA-Z0-9_\\-]{1,128}$"
+
+BadJobId:
+  description: A malformed job id.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
+JobNotFound:
+  description: No such job, or it is no longer kept.
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
 Accepted:
   description: The job to poll with get_job.
   headers:

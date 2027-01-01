@@ -3,64 +3,6 @@
 // Run `make gen-ts` (or `go tool tygo generate -c tools/tygo/tygo.yaml`) to regenerate.
 
 //////////
-// source: add.go
-
-/**
- * AddResult is workflow.Add's response. Ref (the metadata ref) is
- * echoed because the surface caller (CLI / script) often resolved it
- * from text terms rather than passing it directly — the resolved ref
- * is genuinely new info to them. Directory is the sanitized on-disk
- * basename (non-trivial to derive from arbitrary titles);
- * PreferredTitle is the provider's display string. Library root is
- * implicit and dropped.
- */
-export interface AddResult {
-  ref: string;
-  directory: string;
-  preferredTitle: string;
-}
-/**
- * ImportResult is workflow.Import's response. Same shape as AddResult
- * for now; surfaces can render either with the same template.
- */
-export type ImportResult = AddResult;
-
-//////////
-// source: inbox.go
-
-/**
- * InboxList is workflow.InboxList's response. Path is an `inbox:<rel>`
- * selector identifying the sub-path that was listed; empty means the
- * inbox root itself.
- * When Truncated is true the slice was capped to the caller's Limit
- * (default 500, max 5000). ElidedCount carries how many entries were
- * dropped. Hint contains human-readable suggestions for narrowing the
- * next request.
- */
-export interface InboxList {
-  path: string;
-  entries: InboxEntry[];
-  truncated?: boolean;
-  elidedCount?: number /* int */;
-  hint?: string[];
-}
-/**
- * InboxEntry is one filesystem entry under the inbox root. Path is
- * an `inbox:<rel>` selector — pass it straight back to stage_series_media as
- * the `media` arg. SizeBytes is meaningful only for files; dirs and
- * symlinks emit 0. SymlinkTarget is populated only when Kind ==
- * "symlink" and is the symlink's literal target string (may point
- * outside any known root).
- */
-export interface InboxEntry {
-  path: string;
-  kind: string;
-  sizeBytes?: number /* int64 */;
-  modifiedAt?: string;
-  symlinkTarget?: string;
-}
-
-//////////
 // source: reconcile.go
 
 /**
@@ -132,52 +74,6 @@ export interface ResetRecord {
 }
 
 //////////
-// source: resolve.go
-
-/**
- * Resolution is the workflow.Resolve return shape. Outcome is encoded by
- * candidate-list cardinality:
- *   - len(Candidates) == 0 → not found
- *   - len(Candidates) == 1 → unique match
- *   - len(Candidates) >  1 → ambiguous (caller picks)
- * Workflow does not pick. CLI helpers may auto-promote a single candidate
- * or prompt on multi; agents inspect the slice and decide.
- */
-export interface Resolution {
-  candidates: Candidate[];
-}
-/**
- * Candidate is one provider match. Fields are flat strings (no NFCString
- * or other textnorm types) so MCP and CLI --json output can serialize
- * uniformly. Add fields here only when at least one surface needs them.
- */
-export interface Candidate {
-  ref: string;
-  preferredTitle: string;
-  canonicalTitle?: string;
-  year?: number /* int */;
-  firstAired?: string;
-  originalLanguage?: string;
-  originalCountry?: string;
-  genres?: string[];
-  posterUrl?: string;
-  posterThumbnailUrl?: string;
-  evidence?: Evidence[];
-}
-/**
- * Evidence is one term's contribution to a candidate. Surfaces use
- * it for ranking heuristics: which term matched, where in the
- * provider record, and any qualifying annotations (e.g. full_match
- * vs partial_match).
- */
-export interface Evidence {
-  term: string;
-  rank: number /* int */;
-  matchSource?: string;
-  annotations?: string[];
-}
-
-//////////
 // source: scan.go
 
 /**
@@ -210,24 +106,6 @@ export const SkipCodeDuplicateSlot = 'duplicate_slot';
  * reference them by name.
  */
 export const SkipCodeMetadataSlotMissing = 'metadata_slot_missing';
-
-//////////
-// source: tags.go
-
-/**
- * TagUpdate is the request body shared by REST and transport clients.
- * Plain expressions add a tag; expressions prefixed with ! remove it.
- */
-export interface TagUpdate {
-  tags: string[];
-}
-/**
- * SeriesTags is the resulting stored tag set after an update.
- */
-export interface SeriesTags {
-  ref: string;
-  tags: string[];
-}
 
 //////////
 // source: trash.go
@@ -377,6 +255,38 @@ export const ListStatusIncomplete: ListStatus = 'incomplete';
  */
 export const ListStatusUntracked: ListStatus = 'untracked';
 /**
+ * AddRequest defines model for AddRequest.
+ */
+export interface AddRequest {
+  /**
+   * Directory Name of the new series directory. Omit it to derive the name from the preferred title.
+   */
+  directory?: string;
+  /**
+   * Ordering Episode ordering to pin the series to: default, official, dvd, absolute, alternate or regional. Omit it for the provider's default.
+   */
+  ordering?: string;
+  /**
+   * Ref Exact metadata ref, provider:id.
+   * Example: tvdb:370070
+   */
+  ref: string;
+}
+/**
+ * AddResult defines model for AddResult.
+ */
+export interface AddResult {
+  /**
+   * Directory Name of the series directory. Not usable as a ref.
+   */
+  directory: string;
+  preferredTitle: string;
+  /**
+   * Ref Metadata ref, the address of the series from now on.
+   */
+  ref: string;
+}
+/**
  * ApplyRequest defines model for ApplyRequest.
  */
 export interface ApplyRequest {
@@ -384,6 +294,31 @@ export interface ApplyRequest {
    * Token Token returned by plan_series_reconcile.
    */
   token: string;
+}
+/**
+ * Candidate defines model for Candidate.
+ */
+export interface Candidate {
+  canonicalTitle?: string;
+  /**
+   * Evidence Which term matched the candidate, and how.
+   */
+  evidence?: Evidence[];
+  firstAired?: string;
+  /**
+   * Genres Usually present only when there is more than one candidate.
+   */
+  genres?: string[];
+  originalCountry?: string;
+  originalLanguage?: string;
+  posterThumbnailUrl?: string;
+  posterUrl?: string;
+  preferredTitle: string;
+  /**
+   * Ref Metadata ref to pass to the other operations.
+   */
+  ref: string;
+  year?: number /* int */;
 }
 /**
  * CompanionShow defines model for Companion.
@@ -444,6 +379,90 @@ export interface ErrorEnvelope {
    */
   kind: string;
   message: string;
+}
+/**
+ * Evidence defines model for Evidence.
+ */
+export interface Evidence {
+  /**
+   * Annotations Quality of the match: full_match, token_match or partial_match.
+   */
+  annotations?: string[];
+  /**
+   * MatchSource Provider field that matched.
+   */
+  matchSource?: string;
+  /**
+   * Rank Position in the provider's own result, from 0.
+   */
+  rank: number /* int */;
+  term: string;
+}
+/**
+ * ImportRequest defines model for ImportRequest.
+ */
+export interface ImportRequest {
+  /**
+   * Directory Name of the existing directory under the library root.
+   */
+  directory: string;
+  /**
+   * Force Overwrite the metadata of a directory that is already tracked. Tags stay. Recorded media come back with the next scan, staged entries are lost for good.
+   */
+  force?: boolean;
+  /**
+   * Ordering Episode ordering to pin the series to: default, official, dvd, absolute, alternate or regional. Omit it for the provider's default.
+   */
+  ordering?: string;
+  /**
+   * Ref Exact metadata ref, provider:id, to bind to the directory.
+   * Example: tvdb:370070
+   */
+  ref: string;
+}
+/**
+ * InboxEntry defines model for InboxEntry.
+ */
+export interface InboxEntry {
+  /**
+   * Path inbox:<rel> selector.
+   */
+  path: string;
+  kind: string;
+  modifiedAt?: string;
+  /**
+   * SizeBytes Size of a file. Omitted for anything else and for an empty file.
+   */
+  sizeBytes?: number /* int64 */;
+  /**
+   * SymlinkTarget Literal target of a symlink. It may point outside the inbox.
+   */
+  symlinkTarget?: string;
+}
+/**
+ * InboxList defines model for InboxList.
+ */
+export interface InboxList {
+  /**
+   * ElidedCount Number of entries that were cut.
+   */
+  elidedCount?: number /* int */;
+  /**
+   * Entries Newest first.
+   */
+  entries: InboxEntry[];
+  /**
+   * Hint Ways to narrow a truncated listing. The text calls the name_glob parameter nameGlob.
+   */
+  hint?: string[];
+  /**
+   * Path inbox:<rel> selector of the listed path. Empty for the inbox root.
+   */
+  path: string;
+  /**
+   * Truncated True when limit cut the listing. Omitted when false.
+   */
+  truncated?: boolean;
 }
 /**
  * JobStatus defines model for Job.
@@ -524,6 +543,24 @@ export interface JobAccepted {
  * JobKind defines model for JobKind.
  */
 export type JobKind = string;
+/**
+ * LibraryResponse defines model for LibraryResponse.
+ */
+export interface LibraryResponse {
+  /**
+   * LibraryRoot Absolute path on the server, not a selector.
+   */
+  libraryRoot: string;
+  /**
+   * SeriesCount Rows in the library index, including untracked directories.
+   */
+  seriesCount: number /* int */;
+  /**
+   * StartedAt When the server started.
+   */
+  startedAt: string;
+  uptimeMs: number /* int64 */;
+}
 /**
  * MediaShow defines model for Media.
  */
@@ -716,6 +753,25 @@ export interface ReindexResult {
    * Items Number of rows in the rebuilt index.
    */
   items: number /* int */;
+}
+/**
+ * Resolution defines model for Resolution.
+ */
+export interface Resolution {
+  /**
+   * Candidates Matches, best first. Empty when nothing matched. More than one means the terms are ambiguous and the caller has to pick.
+   */
+  candidates: Candidate[];
+}
+/**
+ * ResolveRequest defines model for ResolveRequest.
+ */
+export interface ResolveRequest {
+  /**
+   * Terms Titles, each matched on its own as free text, or one exact ref like tvdb:370070. An exact ref cannot be combined with other terms.
+   * Example: ["Ascendance of a Bookworm"]
+   */
+  terms: string[];
 }
 /**
  * ScanAllResult Result of a library-wide scan_all job.
@@ -959,6 +1015,19 @@ export interface ListRow {
  */
 export type ListStatus = 'untracked' | 'complete' | 'incomplete' | 'error';
 /**
+ * SeriesTags defines model for SeriesTags.
+ */
+export interface SeriesTags {
+  /**
+   * Ref Metadata ref.
+   */
+  ref: string;
+  /**
+   * Tags The resulting tag set.
+   */
+  tags: string[];
+}
+/**
  * StageResult Result of a stage job.
  */
 export interface StageResult {
@@ -1037,4 +1106,14 @@ export interface TrashItemShow {
    */
   path: string;
   sizeBytes: number /* int64 */;
+}
+/**
+ * TagUpdate defines model for TagUpdate.
+ */
+export interface TagUpdate {
+  /**
+   * Tags Changes, not the final state: a plain tag adds it, a !tag removes it. Tags are lower-cased and then have to match [a-z0-9][a-z0-9:_-]{0,63}.
+   * Example: ["priority:high","!maintenance:requested"]
+   */
+  tags: string[];
 }

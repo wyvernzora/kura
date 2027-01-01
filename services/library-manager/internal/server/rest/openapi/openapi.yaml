@@ -9,20 +9,35 @@ info:
     REST API of the Kura library manager, an anime library.
 
     This document lists only the operations meant for agents. The service has
-    more routes.
+    more routes. Deleting media for good, restoring trash, recovering a stuck
+    reconcile, rebuilding the index and scanning the whole library are operator
+    work, and no route untracks a series. If the user asks for one of these, say
+    so.
 
     A tracked series is addressed by its metadata ref, a provider:id string
-    such as tvdb:370070. Episodes are written as S01E0001: a season of at
-    least two digits and an episode of at least four.
+    such as tvdb:370070. Get it from resolve_series or list_series. Do not guess
+    it. Episodes are written as S01E0001: a season of at least two digits and an
+    episode of at least four.
 
     File paths are scheme-tagged selectors unless a field says otherwise:
     inbox:<rel> is a file under the download inbox, series:<rel> a file inside
-    the series directory, library:<rel> a path under the library root.
+    the series directory, library:<rel> a path under the library root. Pass a
+    selector on as you received it.
 paths:
+  /api/library/v1:
+    $ref: paths/library.yaml
+  /api/library/v1/inbox:
+    $ref: paths/inbox.yaml
   /api/library/v1/series:
     $ref: paths/series.yaml
+  /api/library/v1/series/import:
+    $ref: paths/series_import.yaml
+  /api/library/v1/series/resolve:
+    $ref: paths/series_resolve.yaml
   /api/library/v1/series/{ref}:
     $ref: paths/series_ref.yaml
+  /api/library/v1/series/{ref}/tags:
+    $ref: paths/series_ref_tags.yaml
   /api/library/v1/series/{ref}/scan:
     $ref: paths/series_ref_scan.yaml
   /api/library/v1/series/{ref}/reconcile/plan:
@@ -31,3 +46,5 @@ paths:
     $ref: paths/series_ref_reconcile_apply.yaml
   /api/library/v1/jobs/{job}:
     $ref: paths/jobs_job.yaml
+  /api/library/v1/jobs/{job}/stream:
+    $ref: paths/jobs_job_stream.yaml

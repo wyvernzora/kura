@@ -1,0 +1,28 @@
+get:
+  operationId: stream_job
+  tags: [jobs]
+  description: |-
+    Follow a job as server-sent events.
+
+    A progress event carries the progress object of the job each time it
+    changes. The last event is result, with the result of the job, or error, with
+    its error object, and then the stream ends. A job that has already finished
+    answers with its last progress, if it had any, and that last event.
+
+    The server ends a stream after 30 minutes without a last event. Connect again
+    to go on.
+  parameters:
+    - $ref: "../schemas/jobs.yaml#/JobParameter"
+  responses:
+    "200":
+      description: The event stream.
+      content:
+        text/event-stream:
+          schema:
+            type: string
+    "400":
+      $ref: "../schemas/jobs.yaml#/BadJobId"
+    "404":
+      $ref: "../schemas/jobs.yaml#/JobNotFound"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"
