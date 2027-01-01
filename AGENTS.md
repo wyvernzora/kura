@@ -390,8 +390,8 @@ bridge's `internal/metrics` exposes `kura_mcp_*` per-tool metrics on
 
 Two MCP endpoints offer tools with the same names, as Streamable HTTP. Some
 arguments differ: `list_inbox` takes `nameGlob` and `includeHidden` in v1,
-`name_glob` and `include_hidden` in v2, and v2 takes some lists as
-comma-separated strings.
+`name_glob` and `include_hidden` in v2, and v2 takes some lists as one string:
+status, source and resolution with commas, `tags` of `list_series` with spaces.
 
 - `/mcp/v1` is the Go bridge (`cmd/kura-mcp-bridge`, `internal/mcp`), with
   hand-written tools and sessions. It is configured by `gateway.toml`.
@@ -400,12 +400,13 @@ comma-separated strings.
   field or path of Kura. Change a tool in the contract YAML of its service.
   `mcp/apis.toml` lists the contracts and is part of the image.
   - It serves once it has both contracts, and reads them again every 30
-    seconds. If one cannot be loaded, the last good one stays.
+    seconds. The last good one stays if the new one cannot be fetched or
+    parsed, but not if FastMCP can read only a part of it, which it logs.
   - It calls the services through the gateway's own listener. An argument
     that the contract does not list is refused before any call.
-  - An answer of a GET operation over 128 KiB of JSON loses its largest
-    top-level values, because the request can be repeated narrowed. Answers
-    of all other operations arrive whole. Errors have the same bound as GET.
+  - A GET answer over 128 KiB of JSON is marked and loses its largest top-level
+    values, to be requested again narrowed. `get_job` cannot be narrowed, but
+    keeps `jobId` and `state`. Errors have the same bound, other answers none.
   - It logs one line for each call to stderr (`component` is `mcp-v2`) and
     has no metrics.
   - If it exits, `entrypoint.sh` starts it again after 5 seconds. Caddy, the
