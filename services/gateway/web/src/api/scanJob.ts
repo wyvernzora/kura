@@ -2,8 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, KuraApiError } from '@/api/client';
-import { ApiErrorKinds } from '@/api/types';
-import type { JobError, JobStatus, ScanResult, ScanSkip } from '@/api/types.gen';
+import {
+  ApiErrorKinds,
+  type JobError,
+  type JobStatus,
+  type ScanResult,
+  type ScanSkip,
+} from '@/api/types';
 import {
   clearScanRecord,
   readScanRecord,

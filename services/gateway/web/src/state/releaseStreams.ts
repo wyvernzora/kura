@@ -1,4 +1,4 @@
-import type { MatchStatus, ReleaseItem } from '@/api/releaseTypes';
+import type { MatchStatus, ReleaseItem } from '@/api/types';
 import { LOW_CONFIDENCE, MATCH_STATUSES, RELEASE_PAGE_SIZE } from '@/lib/releases';
 
 /**

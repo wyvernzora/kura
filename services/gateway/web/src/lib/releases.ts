@@ -1,5 +1,4 @@
-import type { MatchStatus, ReleaseItem } from '@/api/releaseTypes';
-import type { ListRow } from '@/api/types';
+import type { ListRow, MatchStatus, ReleaseItem } from '@/api/types';
 
 /**
  * Release-attention pure logic: the status vocabulary, the confidence

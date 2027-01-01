@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { apiErrorMessage } from '@/api/client';
 import { useEmptyTrash, useTrashList } from '@/api/hooks';
-import type { TrashEntry, TrashSeriesEntry } from '@/api/types.gen';
+import type { TrashEntry, TrashSeriesEntry } from '@/api/types';
 import { ResolutionChip, SourceChip } from '@/components/series/QualityChip';
 import {
   DropdownMenu,

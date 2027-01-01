@@ -7,7 +7,7 @@ import type {
   ReleaseList,
   SetStatusRequest,
   SetStatusResult,
-} from '@/api/releaseTypes';
+} from '@/api/types';
 import { type LoadedStream, type ReleaseStreamSpec, releaseListPath } from '@/state/releaseStreams';
 
 /**

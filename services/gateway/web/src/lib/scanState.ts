@@ -1,4 +1,4 @@
-import type { JobError, ScanSkip } from '@/api/types.gen';
+import type { JobError, ScanSkip } from '@/api/types';
 
 /**
  * Persistent client-side scan state, keyed by series metadata ref. Three

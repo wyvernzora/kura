@@ -85,9 +85,9 @@ A binary built without it logs a warning at startup and answers the route with
 `503 server_not_ready`. Everything else works.
 
 The Go wire types, `pkg/api/wire.gen.go`, are generated from the
-full contract. To change one, edit the YAML first, run `make gen-ts`, which also
-updates the web types, and then change the handler; `make check-gen` fails when
-the committed files are stale. The types do not check status codes, which
+full contract. To change one, edit the YAML first, run `make gen-types` here and in
+`services/gateway/web`, and then change the handler; `make check-gen` in the same
+two places fails when the committed files are stale. The types do not check status codes, which
 optional fields appear, or error kinds. The contract tests cover those.
 
 ## Async jobs

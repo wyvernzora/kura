@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MatchStatus, ReleaseItem } from '@/api/releaseTypes';
+import type { MatchStatus, ReleaseItem } from '@/api/types';
 
 import {
   type LoadedStream,

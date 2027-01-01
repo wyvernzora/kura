@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 
-import type { ReleaseItem } from '@/api/releaseTypes';
-import type { ListRow } from '@/api/types';
+import type { ListRow, ReleaseItem } from '@/api/types';
 import { FIXTURE_RELEASE_SERIES, FIXTURE_RELEASES } from '@/components/_releaseFixtures';
 import { withStoryProviders } from '@/components/_storyProviders';
 import { StoryRouter } from '@/components/_storyRouter';

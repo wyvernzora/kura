@@ -1,4 +1,5 @@
 import type {
+  ListRow,
   MatchEvent,
   MatchStatus,
   QueueStats,
@@ -6,8 +7,7 @@ import type {
   ReleaseDetail,
   ReleaseItem,
   ReleaseList,
-} from '@/api/releaseTypes';
-import type { ListRow } from '@/api/types';
+} from '@/api/types';
 import { LOW_CONFIDENCE } from '@/lib/releases';
 
 /**

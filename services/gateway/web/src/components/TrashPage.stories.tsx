@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 
-import type { TrashEmpty, TrashList } from '@/api/types.gen';
+import type { TrashEmpty, TrashList } from '@/api/types';
 import { withStoryProviders } from '@/components/_storyProviders';
 import { StoryRouter } from '@/components/_storyRouter';
 import { FIXTURE_TRASH_GROUPS, trashListFixture } from '@/components/_trashFixtures';

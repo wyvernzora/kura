@@ -12,14 +12,14 @@ import {
   useSetReleaseStatus,
 } from '@/api/releaseHooks';
 import type {
+  ListRow,
   MatchEvent,
   MatchStatus,
   QueueStats,
   RawItem,
   ReleaseDetail,
   ReleaseItem,
-} from '@/api/releaseTypes';
-import type { ListRow } from '@/api/types';
+} from '@/api/types';
 import { SearchField } from '@/components/SearchField';
 import {
   DropdownMenu,

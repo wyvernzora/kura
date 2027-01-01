@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, KuraApiError } from '@/api/client';
-import type { JobStatus } from '@/api/types.gen';
+import type { JobStatus } from '@/api/types';
 import {
   clearLibraryJobRecord,
   type LibraryJobKind,
