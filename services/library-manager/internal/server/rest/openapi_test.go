@@ -381,10 +381,10 @@ func TestOpenAPI_HandlersMatchContract(t *testing.T) {
 	trashID, extraID := staged["trash"].([]any)[0].(map[string]any)["id"], staged["extras"].([]any)[0].(map[string]any)["id"]
 	const reset = showPath + "/reset"
 	c.checkExchanges(t, srv, []exchange{
-		{"reset_series_staging", 400, reset, `{"episode":"S01E02"}`, "S01E02"},
+		{"reset_series_staging", 400, reset, `{"episode":"S01"}`, "S01"},
 		{"reset_series_staging", 400, reset, `{"trashIds":["x"]}`, "trashIds"},
 		{"reset_series_staging", 400, reset, `{"extraIds":["x"]}`, "extraIds"},
-		{"reset_series_staging", 200, reset, `{"episode":"S01E0002"}`, `{"record":{"attrs":{"origin":"indexer"},"codec":"AVC","companions":[{`},
+		{"reset_series_staging", 200, reset, `{"episode":"S01E02"}`, `{"record":{"attrs":{"origin":"indexer"},"codec":"AVC","companions":[{`},
 		{"reset_series_staging", 422, reset, `{"episode":"S01E0002"}`, "no_staged"},
 		{"reset_series_staging", 200, reset, fmt.Sprintf(`{"trashIds":[%q]}`, trashID), fmt.Sprintf(`{"trashRemoved":[%q]}`, trashID)},
 		{"reset_series_staging", 200, reset, fmt.Sprintf(`{"extraIds":[%q]}`, extraID), fmt.Sprintf(`{"extraRemoved":[%q]}`, extraID)},

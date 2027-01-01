@@ -4,11 +4,9 @@ ResetRequest:
   properties:
     episode:
       type: string
-      pattern: "^S[0-9]{2,}E[0-9]{4,}$"
       description: >-
-        Drop the staged media of this episode. Only the padded form that
-        get_series returns is accepted.
-      example: S01E0003
+        Drop the staged media of this episode. The short form is accepted too.
+      example: S01E03
     trashIds:
       type: array
       description: Ids of staged trash to drop. An unknown id is ignored.

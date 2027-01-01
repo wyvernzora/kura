@@ -672,8 +672,8 @@ export interface ResetRequest {
    */
   all?: boolean;
   /**
-   * Episode Drop the staged media of this episode. Only the padded form that get_series returns is accepted.
-   * Example: S01E0003
+   * Episode Drop the staged media of this episode. The short form is accepted too.
+   * Example: S01E03
    */
   episode?: string;
   /**

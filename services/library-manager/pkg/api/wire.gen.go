@@ -451,9 +451,9 @@ type ResetRequest struct {
 	// All Drop everything that is staged. The other properties are ignored then, but a malformed one is still an error.
 	All bool `json:"all,omitempty"`
 
-	// Episode Drop the staged media of this episode. Only the padded form that get_series returns is accepted.
+	// Episode Drop the staged media of this episode. The short form is accepted too.
 	//
-	// Example: S01E0003
+	// Example: S01E03
 	Episode string `json:"episode,omitempty"`
 
 	// ExtraIds Ids of staged extras to drop. An unknown id is ignored.

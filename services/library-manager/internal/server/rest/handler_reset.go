@@ -24,7 +24,7 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	}
 	in := workflow.ResetInput{Ref: ref, All: req.All}
 	if req.Episode != "" {
-		ep, perr := refs.ParseEpisode(req.Episode)
+		ep, perr := refs.ParseEpisodeMarker(req.Episode)
 		if perr != nil {
 			writeError(w, &validationError{msg: fmt.Sprintf("episode: %v", perr)})
 			return
