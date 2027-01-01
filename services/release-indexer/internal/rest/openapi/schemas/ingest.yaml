@@ -1,0 +1,142 @@
+IngestRequest:
+  type: object
+  additionalProperties: false
+  required: [posts]
+  properties:
+    posts:
+      type: array
+      maxItems: 1000
+      items:
+        $ref: "#/RawPost"
+
+RawPost:
+  type: object
+  description: >-
+    One posting of a source. The infohash is not part of it, the service takes it
+    from magnet.
+  additionalProperties: false
+  required: [title, magnet, source, sourceId, publishedAt]
+  properties:
+    title:
+      type: string
+    magnet:
+      type: string
+      description: Magnet URI. A post whose magnet has no v1 btih is skipped.
+    source:
+      type: string
+      description: Name of the source, for example dmhy.
+    sourceId:
+      type: string
+      description: Id of the posting, unique within the source.
+    url:
+      type: string
+    publishedAt:
+      type: string
+      format: date-time
+    sizeBytes:
+      type: integer
+      format: int64
+      description: 0 means unknown.
+
+IngestSummary:
+  type: object
+  required: [batch, queue]
+  properties:
+    batch:
+      $ref: "#/IngestBatch"
+    queue:
+      $ref: "#/QueueCounts"
+
+IngestBatch:
+  type: object
+  description: Number of posts by what happened to them.
+  required: [new, updated, duplicate, conflict, skipped]
+  properties:
+    new:
+      type: integer
+      description: The first posting of a release.
+    updated:
+      type: integer
+      description: Another posting of a known release.
+    duplicate:
+      type: integer
+      description: >-
+        Nothing to store for a known release, because the sourceId is stored
+        already, for this release or for another one.
+    conflict:
+      type: integer
+      description: >-
+        Not stored, because the release would be new and the sourceId belongs to
+        another one.
+    skipped:
+      type: integer
+      description: Not stored, because its magnet has no v1 btih.
+
+QueueCounts:
+  type: object
+  description: The queue after the request, as in get_queue_stats.
+  required: [available, leased, exhausted]
+  properties:
+    available:
+      type: integer
+    leased:
+      type: integer
+    exhausted:
+      type: integer
+
+CrawlRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    pageSize:
+      type: integer
+      minimum: 0
+      maximum: 200
+      default: 200
+      description: Number of posts in the chunk. 0 means 200.
+    cursor:
+      type: string
+      description: Opaque nextCursor of the previous chunk. Omit it to start at the newest post.
+    lookback:
+      type: string
+      description: >-
+        Stop at posts older than this, in weeks, days, hours and minutes, for
+        example 30d or 2w12h. Omitted or 0 means no limit.
+      example: 30d
+
+CrawlResult:
+  type: object
+  required: [source, posts, pagesFetched, batch, queue, hasMore, stopReason]
+  properties:
+    source:
+      type: string
+    posts:
+      type: integer
+      description: Number of posts in the chunk.
+    pagesFetched:
+      type: integer
+      description: Number of listing pages read, including cached ones.
+    batch:
+      $ref: "#/IngestBatch"
+    queue:
+      $ref: "#/QueueCounts"
+    oldestPublishedAt:
+      type: string
+      format: date-time
+      description: Omitted when no post of the chunk has a date.
+    newestPublishedAt:
+      type: string
+      format: date-time
+      description: Omitted when no post of the chunk has a date.
+    nextCursor:
+      type: string
+      description: Present when hasMore is true.
+    hasMore:
+      type: boolean
+    stopReason:
+      type: string
+      description: >-
+        page_budget: the chunk is full, and hasMore is true. lookback_boundary:
+        the posts that follow are older than lookback. archive_floor: the source
+        has no more posts.
+      enum: [page_budget, lookback_boundary, archive_floor]

@@ -43,7 +43,7 @@ Claim:
       type: array
       description: The source postings of the release.
       items:
-        $ref: "#/RawItem"
+        $ref: "#/ClaimRawItem"
     precedents:
       type: array
       description: >-
@@ -52,7 +52,7 @@ Claim:
       items:
         $ref: "#/Precedent"
 
-RawItem:
+ClaimRawItem:
   type: object
   required: [id, source, sourceId, title, url, publishedAt]
   properties:
@@ -130,3 +130,26 @@ SubmitResponse:
   properties:
     ok:
       type: boolean
+
+QueueStats:
+  type: object
+  required: [available, leased, unmatched, matched, suppressed, exhausted, dead]
+  properties:
+    available:
+      type: integer
+      description: Unmatched releases that can be claimed.
+    leased:
+      type: integer
+      description: Unmatched releases with a lease that has not expired.
+    unmatched:
+      type: integer
+      description: All unmatched releases, including available and leased.
+    matched:
+      type: integer
+    suppressed:
+      type: integer
+    exhausted:
+      type: integer
+      description: Releases that are not offered again unless an operator requeues them.
+    dead:
+      type: integer

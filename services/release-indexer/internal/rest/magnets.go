@@ -11,11 +11,6 @@ import (
 	"github.com/wyvernzora/kura/services/release-indexer/pkg/api"
 )
 
-type magnetResponse struct {
-	Infohash string `json:"infohash"`
-	Magnet   string `json:"magnet"`
-}
-
 func (h *Handler) handleGetMagnet(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		h.log(r, slog.LevelDebug, "magnet lookup rejected", "reason", "method_not_allowed", "method", r.Method)
@@ -77,5 +72,5 @@ func (h *Handler) handleGetMagnet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.log(r, slog.LevelInfo, "magnet lookup completed", "infohash", ih)
-	writeJSONValue(w, http.StatusOK, magnetResponse{Infohash: ih, Magnet: magnet})
+	writeJSONValue(w, http.StatusOK, api.Magnet{Infohash: ih, Magnet: magnet})
 }

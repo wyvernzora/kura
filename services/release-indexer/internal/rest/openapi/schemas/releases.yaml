@@ -53,3 +53,167 @@ MatchStatus:
     be ignored. exhausted: too many failed attempts. dead: matched, but not
     downloadable.
   enum: [unmatched, matched, suppressed, exhausted, dead]
+
+ReleaseDetail:
+  type: object
+  required:
+    - infohash
+    - title
+    - magnet
+    - sizeBytes
+    - publishedAt
+    - sources
+    - matchStatus
+    - ref
+    - confidence
+    - firstMatchedAt
+    - attemptCount
+    - createdAt
+    - updatedAt
+    - rawItems
+    - matchEvents
+  properties:
+    infohash:
+      $ref: "#/Infohash"
+    title:
+      type: string
+    magnet:
+      type: string
+      nullable: true
+    sizeBytes:
+      type: integer
+      format: int64
+      nullable: true
+    publishedAt:
+      type: string
+      format: date-time
+    sources:
+      type: array
+      description: Names of the sources that posted the release, for example dmhy.
+      items:
+        type: string
+    matchStatus:
+      $ref: "#/MatchStatus"
+    ref:
+      type: string
+      nullable: true
+      description: Ref of the matched series.
+    confidence:
+      type: number
+      nullable: true
+      description: The matcher's score, or 1 for a match by hand.
+    firstMatchedAt:
+      type: string
+      format: date-time
+      nullable: true
+    attemptCount:
+      type: integer
+      description: Number of failed match attempts.
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    rawItems:
+      type: array
+      description: The source postings of the release, in the order they were stored.
+      items:
+        $ref: "#/RawItem"
+    matchEvents:
+      type: array
+      description: The match history, oldest first.
+      items:
+        $ref: "#/MatchEvent"
+
+RawItem:
+  type: object
+  required: [id, source, sourceId, title, url, publishedAt, ingestedAt]
+  properties:
+    id:
+      type: integer
+      format: int64
+    source:
+      type: string
+    sourceId:
+      type: string
+    title:
+      type: string
+    url:
+      type: string
+      nullable: true
+    publishedAt:
+      type: string
+      format: date-time
+    ingestedAt:
+      type: string
+      format: date-time
+
+MatchEvent:
+  type: object
+  required: [id, status, ref, confidence, reason, createdAt]
+  properties:
+    id:
+      type: integer
+      format: int64
+    status:
+      $ref: "#/MatchStatus"
+    ref:
+      type: string
+      nullable: true
+    confidence:
+      type: number
+      nullable: true
+    reason:
+      type: string
+      nullable: true
+    createdAt:
+      type: string
+      format: date-time
+
+Magnet:
+  type: object
+  required: [infohash, magnet]
+  properties:
+    infohash:
+      $ref: "#/Infohash"
+    magnet:
+      type: string
+
+SetStatusRequest:
+  type: object
+  additionalProperties: false
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [matched, unmatched, suppressed, dead]
+    ref:
+      type: string
+      description: Series ref, provider:id. Required for matched, refused otherwise.
+    reason:
+      type: string
+      description: Free text for the match history.
+
+InfohashParameter:
+  name: infohash
+  in: path
+  required: true
+  description: Infohash of the release. The base32 form is accepted too.
+  schema:
+    type: string
+  example: 0123456789abcdef0123456789abcdef01234567
+
+BadInfohash:
+  description: Not a v1 infohash (invalid_request).
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"
+
+ReleaseNotFound:
+  description: No release has this infohash (not_found).
+  content:
+    application/json:
+      schema:
+        $ref: "errors.yaml#/Error"

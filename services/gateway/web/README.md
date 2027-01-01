@@ -16,7 +16,7 @@ image that carries all three live one level up in `services/gateway`.
 - The release-indexer's wire types are NOT generated — tygo is wired to
   the library service only. They are hand-written in
   `src/api/releaseTypes.ts` and mirror
-  `services/release-indexer/pkg/api/{wire.gen,release,queue}.go`.
+  `services/release-indexer/pkg/api/wire.gen.go`.
 
 The SPA covers the library. The Releases page remains available in
 Storybook only. The gateway still serves the release indexer API.

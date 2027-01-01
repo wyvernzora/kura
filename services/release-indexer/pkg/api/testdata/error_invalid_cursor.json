@@ -1,7 +1,0 @@
-{
-  "data": {
-    "reason": "malformed base64"
-  },
-  "kind": "invalid_cursor",
-  "message": "cursor does not decode"
-}

@@ -1,0 +1,32 @@
+get:
+  operationId: get_magnet
+  tags: [releases, agent]
+  description: |-
+    Get the magnet URI of one matched release.
+
+    Use this rather than get_release when handing a magnet to a download client.
+    There is no bulk form; call once per release.
+  parameters:
+    - $ref: "../schemas/releases.yaml#/InfohashParameter"
+  responses:
+    "200":
+      description: The magnet.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/releases.yaml#/Magnet"
+    "400":
+      $ref: "../schemas/releases.yaml#/BadInfohash"
+    "404":
+      $ref: "../schemas/releases.yaml#/ReleaseNotFound"
+    "409":
+      description: >-
+        The release exists but is not matched, or has no stored magnet
+        (not_matched). data.matchStatus has its status, matched in the second
+        case.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/errors.yaml#/Error"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

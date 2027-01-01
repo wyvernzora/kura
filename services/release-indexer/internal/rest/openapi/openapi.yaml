@@ -18,7 +18,19 @@ info:
 paths:
   /api/releases/v1:
     $ref: paths/releases.yaml
+  /api/releases/v1/{infohash}:
+    $ref: paths/release.yaml
+  /api/releases/v1/{infohash}/magnet:
+    $ref: paths/release_magnet.yaml
+  /api/releases/v1/{infohash}/status:
+    $ref: paths/release_status.yaml
+  /api/releases/v1/ingest:
+    $ref: paths/ingest.yaml
   /api/releases/v1/queue/claim:
     $ref: paths/queue_claim.yaml
+  /api/releases/v1/queue/stats:
+    $ref: paths/queue_stats.yaml
   /api/releases/v1/queue/submit:
     $ref: paths/queue_submit.yaml
+  /api/releases/v1/sources/{source}/crawl:
+    $ref: paths/source_crawl.yaml

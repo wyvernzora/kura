@@ -8,7 +8,7 @@ actions:
   # Only the schemas become types.
   - target: $.paths.*
     remove: true
-  - target: $.components.responses
+  - target: $.components['parameters','responses']
     remove: true
 
   # Type names.
@@ -16,18 +16,24 @@ actions:
     update: {x-go-name: ReleaseItem}
   - target: $.components.schemas.Claim
     update: {x-go-name: ClaimItem}
-  - target: $.components.schemas.RawItem
-    update: {x-go-name: ClaimRawItem}
   - target: $.components.schemas.Precedent
     update: {x-go-name: ClaimPrecedent}
   - target: $.components.schemas.SubmitRequest.properties.status
     update: {x-go-type-name: SubmitStatus}
+
+  # Types shared with code that the contract does not describe.
+  - target: $.components.schemas.SetStatusRequest.properties.status
+    update: {x-go-type: MatchStatus}
+  - target: $.components.schemas.CrawlResult.properties.stopReason
+    update: {x-go-type: string}
 
   # Nullable fields are pointers. Optional fields are pointers only where the
   # service tells absent from empty.
   - target: $.components.schemas..[?@.nullable == true]
     update: {x-go-type-skip-optional-pointer: false}
   - target: $.components.schemas.ReleaseList.properties.nextCursor
+    update: {x-go-type-skip-optional-pointer: false}
+  - target: $.components.schemas.CrawlResult.properties['oldestPublishedAt','newestPublishedAt']
     update: {x-go-type-skip-optional-pointer: false}
   - target: $.components.schemas.SubmitRequest.properties.confidence
     update: {x-go-type-skip-optional-pointer: false}

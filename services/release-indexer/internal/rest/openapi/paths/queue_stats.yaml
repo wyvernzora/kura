@@ -1,0 +1,13 @@
+get:
+  operationId: get_queue_stats
+  tags: [queue]
+  description: Count the releases by match status, and the unmatched ones by queue state.
+  responses:
+    "200":
+      description: The current counts.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/queue.yaml#/QueueStats"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

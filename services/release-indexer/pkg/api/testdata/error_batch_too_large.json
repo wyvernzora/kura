@@ -1,8 +1,0 @@
-{
-  "data": {
-    "limit": 1500,
-    "max": 1000
-  },
-  "kind": "batch_too_large",
-  "message": "too many posts in one batch"
-}

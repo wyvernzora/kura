@@ -42,6 +42,18 @@ type ClaimItem struct {
 	RawItems []ClaimRawItem `json:"rawItems"`
 }
 
+// ClaimRawItem defines model for ClaimRawItem.
+type ClaimRawItem struct {
+	ID          int64     `json:"id"`
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// Source Name of the source, for example dmhy.
+	Source   string  `json:"source"`
+	SourceID string  `json:"sourceId"`
+	Title    string  `json:"title"`
+	URL      *string `json:"url"`
+}
+
 // ClaimRequest defines model for ClaimRequest.
 type ClaimRequest struct {
 	// LeaseSeconds How long the lease lasts. 0 or less means 300.
@@ -56,6 +68,49 @@ type ClaimResponse struct {
 	Items []ClaimItem `json:"items"`
 }
 
+// CrawlRequest defines model for CrawlRequest.
+type CrawlRequest struct {
+	// Cursor Opaque nextCursor of the previous chunk. Omit it to start at the newest post.
+	Cursor string `json:"cursor,omitempty"`
+
+	// Lookback Stop at posts older than this, in weeks, days, hours and minutes, for example 30d or 2w12h. Omitted or 0 means no limit.
+	//
+	// Example: 30d
+	Lookback string `json:"lookback,omitempty"`
+
+	// PageSize Number of posts in the chunk. 0 means 200.
+	PageSize int `json:"pageSize,omitempty"`
+}
+
+// CrawlResult defines model for CrawlResult.
+type CrawlResult struct {
+	// Batch Number of posts by what happened to them.
+	Batch   IngestBatch `json:"batch"`
+	HasMore bool        `json:"hasMore"`
+
+	// NewestPublishedAt Omitted when no post of the chunk has a date.
+	NewestPublishedAt *time.Time `json:"newestPublishedAt,omitempty"`
+
+	// NextCursor Present when hasMore is true.
+	NextCursor string `json:"nextCursor,omitempty"`
+
+	// OldestPublishedAt Omitted when no post of the chunk has a date.
+	OldestPublishedAt *time.Time `json:"oldestPublishedAt,omitempty"`
+
+	// PagesFetched Number of listing pages read, including cached ones.
+	PagesFetched int `json:"pagesFetched"`
+
+	// Posts Number of posts in the chunk.
+	Posts int `json:"posts"`
+
+	// Queue The queue after the request, as in get_queue_stats.
+	Queue  QueueCounts `json:"queue"`
+	Source string      `json:"source"`
+
+	// StopReason page_budget: the chunk is full, and hasMore is true. lookback_boundary: the posts that follow are older than lookback. archive_floor: the source has no more posts.
+	StopReason string `json:"stopReason"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Data Details that depend on kind.
@@ -68,6 +123,57 @@ type Error struct {
 
 // Infohash v1 btih as 40 lower-case hex digits.
 type Infohash = string
+
+// IngestBatch Number of posts by what happened to them.
+type IngestBatch struct {
+	// Conflict Not stored, because the release would be new and the sourceId belongs to another one.
+	Conflict int `json:"conflict"`
+
+	// Duplicate Nothing to store for a known release, because the sourceId is stored already, for this release or for another one.
+	Duplicate int `json:"duplicate"`
+
+	// New The first posting of a release.
+	New int `json:"new"`
+
+	// Skipped Not stored, because its magnet has no v1 btih.
+	Skipped int `json:"skipped"`
+
+	// Updated Another posting of a known release.
+	Updated int `json:"updated"`
+}
+
+// IngestRequest defines model for IngestRequest.
+type IngestRequest struct {
+	Posts []RawPost `json:"posts"`
+}
+
+// IngestSummary defines model for IngestSummary.
+type IngestSummary struct {
+	// Batch Number of posts by what happened to them.
+	Batch IngestBatch `json:"batch"`
+
+	// Queue The queue after the request, as in get_queue_stats.
+	Queue QueueCounts `json:"queue"`
+}
+
+// Magnet defines model for Magnet.
+type Magnet struct {
+	// Infohash v1 btih as 40 lower-case hex digits.
+	Infohash Infohash `json:"infohash"`
+	Magnet   string   `json:"magnet"`
+}
+
+// MatchEvent defines model for MatchEvent.
+type MatchEvent struct {
+	Confidence *float64  `json:"confidence"`
+	CreatedAt  time.Time `json:"createdAt"`
+	ID         int64     `json:"id"`
+	Reason     *string   `json:"reason"`
+	Ref        *string   `json:"ref"`
+
+	// Status unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
+	Status MatchStatus `json:"status"`
+}
 
 // MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
 type MatchStatus string
@@ -92,16 +198,58 @@ type ClaimPrecedent struct {
 	Title      string  `json:"title"`
 }
 
-// ClaimRawItem defines model for RawItem.
-type ClaimRawItem struct {
+// QueueCounts The queue after the request, as in get_queue_stats.
+type QueueCounts struct {
+	Available int `json:"available"`
+	Exhausted int `json:"exhausted"`
+	Leased    int `json:"leased"`
+}
+
+// QueueStats defines model for QueueStats.
+type QueueStats struct {
+	// Available Unmatched releases that can be claimed.
+	Available int `json:"available"`
+	Dead      int `json:"dead"`
+
+	// Exhausted Releases that are not offered again unless an operator requeues them.
+	Exhausted int `json:"exhausted"`
+
+	// Leased Unmatched releases with a lease that has not expired.
+	Leased     int `json:"leased"`
+	Matched    int `json:"matched"`
+	Suppressed int `json:"suppressed"`
+
+	// Unmatched All unmatched releases, including available and leased.
+	Unmatched int `json:"unmatched"`
+}
+
+// RawItem defines model for RawItem.
+type RawItem struct {
 	ID          int64     `json:"id"`
+	IngestedAt  time.Time `json:"ingestedAt"`
+	PublishedAt time.Time `json:"publishedAt"`
+	Source      string    `json:"source"`
+	SourceID    string    `json:"sourceId"`
+	Title       string    `json:"title"`
+	URL         *string   `json:"url"`
+}
+
+// RawPost One posting of a source. The infohash is not part of it, the service takes it from magnet.
+type RawPost struct {
+	// Magnet Magnet URI. A post whose magnet has no v1 btih is skipped.
+	Magnet      string    `json:"magnet"`
 	PublishedAt time.Time `json:"publishedAt"`
 
+	// SizeBytes 0 means unknown.
+	SizeBytes int64 `json:"sizeBytes,omitempty"`
+
 	// Source Name of the source, for example dmhy.
-	Source   string  `json:"source"`
-	SourceID string  `json:"sourceId"`
-	Title    string  `json:"title"`
-	URL      *string `json:"url"`
+	Source string `json:"source"`
+
+	// SourceID Id of the posting, unique within the source.
+	SourceID string `json:"sourceId"`
+	Title    string `json:"title"`
+	URL      string `json:"url,omitempty"`
 }
 
 // ReleaseItem defines model for Release.
@@ -127,12 +275,56 @@ type ReleaseItem struct {
 	Title   string   `json:"title"`
 }
 
+// ReleaseDetail defines model for ReleaseDetail.
+type ReleaseDetail struct {
+	// AttemptCount Number of failed match attempts.
+	AttemptCount int `json:"attemptCount"`
+
+	// Confidence The matcher's score, or 1 for a match by hand.
+	Confidence     *float64   `json:"confidence"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	FirstMatchedAt *time.Time `json:"firstMatchedAt"`
+
+	// Infohash v1 btih as 40 lower-case hex digits.
+	Infohash Infohash `json:"infohash"`
+	Magnet   *string  `json:"magnet"`
+
+	// MatchEvents The match history, oldest first.
+	MatchEvents []MatchEvent `json:"matchEvents"`
+
+	// MatchStatus unmatched: waiting for a verdict. matched: assigned to ref. suppressed: to be ignored. exhausted: too many failed attempts. dead: matched, but not downloadable.
+	MatchStatus MatchStatus `json:"matchStatus"`
+	PublishedAt time.Time   `json:"publishedAt"`
+
+	// RawItems The source postings of the release, in the order they were stored.
+	RawItems []RawItem `json:"rawItems"`
+
+	// Ref Ref of the matched series.
+	Ref       *string `json:"ref"`
+	SizeBytes *int64  `json:"sizeBytes"`
+
+	// Sources Names of the sources that posted the release, for example dmhy.
+	Sources   []string  `json:"sources"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 // ReleaseList defines model for ReleaseList.
 type ReleaseList struct {
 	Items []ReleaseItem `json:"items"`
 
 	// NextCursor Present when more releases follow.
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// SetStatusRequest defines model for SetStatusRequest.
+type SetStatusRequest struct {
+	// Reason Free text for the match history.
+	Reason string `json:"reason,omitempty"`
+
+	// Ref Series ref, provider:id. Required for matched, refused otherwise.
+	Ref    string      `json:"ref,omitempty"`
+	Status MatchStatus `json:"status"`
 }
 
 // SubmitRequest defines model for SubmitRequest.

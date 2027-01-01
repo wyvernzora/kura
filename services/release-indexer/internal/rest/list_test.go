@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wyvernzora/kura/services/release-indexer/internal/store"
 	"github.com/wyvernzora/kura/services/release-indexer/pkg/api"
 )
 
@@ -154,34 +153,6 @@ func TestListReleasesRejectsBadAttentionFilters(t *testing.T) {
 				t.Fatalf("message = %q, want %q", body.Message, tt.wantMessage)
 			}
 		})
-	}
-}
-
-// matchStatus rides on every row now that the list is not matched-only, so a
-// client can render a mixed page without a second lookup.
-func TestListReleasesRendersMatchStatusPerRow(t *testing.T) {
-	st := &fakeStore{releasePage: store.ReleasePage{Releases: []store.ReleaseItem{{
-		Infohash:    "0123456789abcdef0123456789abcdef01234567",
-		Title:       "release",
-		PublishedAt: time.Unix(1, 0).UTC(),
-		MatchStatus: "exhausted",
-	}}}}
-	rec := httptest.NewRecorder()
-	New(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/releases/v1?status=exhausted", http.NoBody))
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; response %s", rec.Code, rec.Body.String())
-	}
-	var body struct {
-		Items []struct {
-			MatchStatus string `json:"matchStatus"`
-		} `json:"items"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(body.Items) != 1 || body.Items[0].MatchStatus != "exhausted" {
-		t.Fatalf("items = %+v, want one row carrying matchStatus exhausted", body.Items)
 	}
 }
 

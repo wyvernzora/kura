@@ -1,7 +1,0 @@
-{
-  "data": {
-    "component": "releaseIndexer"
-  },
-  "kind": "backend_unavailable",
-  "message": "release index is unreachable"
-}

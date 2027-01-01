@@ -111,8 +111,8 @@ consumer agent            -> gateway MCP list_releases / get_release / get_magne
 
 `/api/releases/v1/queue/stats.exhausted` is the operator intervention signal for matcher work.
 `/api/releases/v1/queue/stats.dead` counts releases retired with
-`PUT /api/releases/v1/{infohash}/status` after their torrent proved undownloadable; the
-only accepted transition is `matched -> dead`, and there is no way back in v1.
+`PUT /api/releases/v1/{infohash}/status` after their torrent proved undownloadable;
+there is no way back in v1.
 
 ## Backfill
 
@@ -125,12 +125,10 @@ POST /api/releases/v1/sources/dmhy/crawl
 ```
 
 The service walks listing pages until it consumes exactly `pageSize` in-window
-posts (default and maximum 200), ingests them, and returns `nextCursor`,
-`hasMore`, `stopReason`, timestamp bounds, ingest counters, and queue counts.
-The cursor encodes the listing page and row offset but is opaque to clients.
-When a 100-post request consumes page 1's 80 rows and page 2's first 20, the
-next cursor resumes page 2 at offset 20. The page cache normally reuses the
-same page-2 snapshot for the next request.
+posts and ingests them. The cursor encodes the listing page and row offset but
+is opaque to clients. When a 100-post request consumes page 1's 80 rows and page
+2's first 20, the next cursor resumes page 2 at offset 20. The page cache
+normally reuses the same page-2 snapshot for the next request.
 
 The CLI owns the bounded cursor loop:
 

@@ -44,11 +44,11 @@ go test -tags=conformance ./...
 | Time-bounded scheduled walk: full >200-post backlog in one run, newest-plausible-stamp stop rule (sticky/epoch/future stamps), per-page emit with progress kept on failure, archive-floor and undatable-page termination | `pkg/crawl` `TestCrawlSince*` (unit) |
 | Count-and-cursor crawl engine: exact mid-page budgets and resume, page-level lookback boundary resilient to pinned-old and epoch-artifact rows, empty-run resolution, confirmed floor, malformed/foreign cursors, transient failures without advanced state | `pkg/crawl` `TestCrawlChunk*`, `TestParseCursor*` (unit) |
 | Shared source HTTP gate: serialized fetches, rolling three-request latency cooldown, capped transient retries and `Retry-After`, permanent-status rejection, cancellation | `pkg/crawl` `TestHTTPFetcher*` (unit/race) |
-| `POST /api/releases/v1/sources/{source}/crawl`: direct ingest, cursor/lookback forwarding, stamp bounds, terminal response, upstream failure → 502 `upstream_error`, request validation | `internal/rest` `TestCrawlEndpoint*` (unit) |
+| `POST /api/releases/v1/sources/{source}/crawl`: direct ingest, cursor/lookback forwarding, stamp bounds, terminal response, upstream failure → 502 `upstream_error`, request validation | `internal/rest` `TestCrawlEndpoint*`, `TestOpenAPI_HandlersMatchContract` (unit) |
 | `kura crawl`: automatic bounded cursor loop, stdout checkpoints, and exact resume command through terminal response | `cli/cmd/kura` `TestCrawl*`, `cli/internal/cli/client` `TestCrawlSource*` (unit); `e2e` `TestEndToEndWorkflowCrawlCLI` |
 | Cursor binding round-trip and rejection across ref, path, status set, and confidence ceiling | `internal/cursor` `TestEncodeDecode*`, `TestDecode*` (unit) |
 | List/status request validation at the dispatch seam: closed status vocabulary, `(0,1]` confidence range, the `since` conflict, the narrower set-status target vocabulary, filter and ref forwarding, and the ref-rule error kinds | `internal/dispatch` `TestListReleases*`, `TestSetStatus*`, `TestErrorKind*` (unit) |
-| `GET /api/releases/v1` query parsing for `status`/`maxConfidence` and their `400`s, and `matchStatus` on every rendered row | `internal/rest` `TestListReleases*` (unit) |
+| `GET /api/releases/v1` query parsing for `status`/`maxConfidence` and their `400`s, and `matchStatus` on every rendered row | `internal/rest` `TestListReleases*`, `TestOpenAPI_HandlersMatchContract` (unit) |
 | OpenAPI contract: handler responses against the schemas, the served document with its exact operations, and `503` and one warning without it | `internal/rest` `TestOpenAPI_*`, `internal/rest/openapi` `TestBundle_*`, `TestGenerate_*` (unit) |
 
 The real-binary smoke test covers startup migrations, `/healthz`, `/api/releases/v1/ingest`,

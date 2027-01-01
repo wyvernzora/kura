@@ -11,7 +11,9 @@ get:
     cannot be combined with status or maxConfidence.
 
     sizeBytes and confidence are null when unrecorded, which is not the same as
-    zero. Magnets are not included.
+    zero. An unrecorded publishedAt is the year 1, which in a time zone other
+    than UTC reads like 0000-12-31T16:07:02-07:52. Magnets are not included; use
+    get_magnet.
 
     Page with nextCursor. A cursor belongs to the query that produced it: it is
     bound to ref, to whether since was present, to the set of statuses and to

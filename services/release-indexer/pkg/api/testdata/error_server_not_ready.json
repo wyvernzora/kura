@@ -1,7 +1,0 @@
-{
-  "data": {
-    "reason": "migrations in progress"
-  },
-  "kind": "server_not_ready",
-  "message": "service is still starting"
-}

@@ -1,0 +1,26 @@
+get:
+  operationId: get_release
+  tags: [releases, agent]
+  description: |-
+    Get one release with its match history and every source posting linked to it.
+
+    Facts that are not recorded are null, they are not left out. Only an
+    unrecorded publishedAt is the year 1, which in a time zone other than UTC
+    reads like 0000-12-31T16:07:02-07:52. The magnet is included whatever the
+    match status is, but this is a large response. If you only need the magnet
+    of a matched release, call get_magnet instead.
+  parameters:
+    - $ref: "../schemas/releases.yaml#/InfohashParameter"
+  responses:
+    "200":
+      description: The release.
+      content:
+        application/json:
+          schema:
+            $ref: "../schemas/releases.yaml#/ReleaseDetail"
+    "400":
+      $ref: "../schemas/releases.yaml#/BadInfohash"
+    "404":
+      $ref: "../schemas/releases.yaml#/ReleaseNotFound"
+    "500":
+      $ref: "../schemas/errors.yaml#/InternalError"

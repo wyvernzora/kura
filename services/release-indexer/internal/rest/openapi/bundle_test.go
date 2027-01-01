@@ -19,7 +19,7 @@ func operations(doc *openapi3.T) map[string]*openapi3.Operation {
 	return out
 }
 
-// The contract also has the queue operations, which are not for agents.
+// The contract also has the operations of the matcher and the operator.
 func TestGenerate_AgentOperations(t *testing.T) {
 	dir := t.TempDir()
 	if err := Generate("openapi.yaml", dir); err != nil {
@@ -30,7 +30,7 @@ func TestGenerate_AgentOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"list_releases"}
+	want := []string{"get_magnet", "get_release", "list_releases"}
 	if got := slices.Sorted(maps.Keys(operations(doc))); !slices.Equal(got, want) {
 		t.Errorf("operations = %v, want %v", got, want)
 	}

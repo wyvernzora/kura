@@ -1,9 +1,0 @@
-{
-  "data": {
-    "allowed": [
-      "GET"
-    ]
-  },
-  "kind": "method_not_allowed",
-  "message": "method not allowed"
-}

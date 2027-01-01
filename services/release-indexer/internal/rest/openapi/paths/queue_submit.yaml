@@ -34,11 +34,7 @@ post:
           schema:
             $ref: "../schemas/errors.yaml#/Error"
     "404":
-      description: No release has this infohash (not_found).
-      content:
-        application/json:
-          schema:
-            $ref: "../schemas/errors.yaml#/Error"
+      $ref: "../schemas/releases.yaml#/ReleaseNotFound"
     "409":
       description: >-
         The claimToken is not the current one or its lease has ended
