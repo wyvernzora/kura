@@ -172,6 +172,14 @@ async def test_goes_on_after_a_contract_without_a_description(origin):
             await eventually(lambda name=name: catalog(url), {"get_fruit", "order_fruit", name})
 
 
+async def test_reports_a_parameter_that_it_cannot_read(origin, capfd):
+    lost = {"parameters": [{"$ref": "#/components/parameters/lost"}]}
+    origin.answers["/stock.json"] = 200, contract("Lost.", get_stock=("get", "/stock", lost))
+    async with serving(origin) as url:
+        await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_stock"})
+    assert "components/parameters/lost" in capfd.readouterr().err
+
+
 async def test_describes_the_operations(origin, call):
     async with serving(origin) as url:
         await eventually(lambda: catalog(url), {"get_fruit", "order_fruit", "get_stock"})

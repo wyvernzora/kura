@@ -23,8 +23,8 @@ from jsonschema.validators import extend
 from mcp_types import ToolAnnotations
 from pydantic_core import to_json
 
-# FastMCP reports failed calls with a traceback. This module logs them itself.
-logging.getLogger("fastmcp").setLevel(logging.CRITICAL)
+# This logger reports failed calls with a traceback. This module logs them itself.
+logging.getLogger("fastmcp.server.server").setLevel(logging.CRITICAL)
 
 RETRY_SECONDS = 5
 REFRESH_SECONDS = 30
