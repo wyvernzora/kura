@@ -11,8 +11,8 @@ import (
 )
 
 // checkSources verifies, before apply changes anything, that every file to move
-// is there, and that no earlier step moves it or writes to its path. Each
-// source costs one lstat.
+// is there, that no earlier step moves it or writes to its path, and that
+// staged trash is still the file that was staged. Each source costs one lstat.
 func (e *executor) checkSources() error {
 	used, listed := map[string]bool{}, map[string]bool{}
 	missing := &SourceMissingError{}
@@ -23,7 +23,7 @@ func (e *executor) checkSources() error {
 		from, to := e.absolutize(step.From), e.absolutize(step.To)
 		info, err := os.Lstat(from)
 		switch {
-		case used[from] || errors.Is(err, fs.ErrNotExist):
+		case used[from] || errors.Is(err, fs.ErrNotExist) || err == nil && e.notAsStaged(step, from, info):
 			if !listed[from] {
 				listed[from] = true
 				missing.add(e.displaySource(step.From))
@@ -42,6 +42,24 @@ func (e *executor) checkSources() error {
 		return missing
 	}
 	return nil
+}
+
+// notAsStaged reports whether the file at from, a source of staged trash,
+// differs from the one that was staged: a new file can have taken its path.
+// A file without a recorded time is accepted. One that the record does not name
+// is refused: the library can have moved since the plan was saved.
+func (e *executor) notAsStaged(step Step, from string, info fs.FileInfo) bool {
+	rec := step.Owner.Record
+	if step.Owner.Kind != OwnerTrash || !step.Owner.OriginalEpisode.IsZero() || rec == nil {
+		return false
+	}
+	media := ReplacedCompanion{Path: rec.Path, Size: rec.Size, MTime: rec.MTime}
+	for _, f := range append([]ReplacedCompanion{media}, rec.Companions...) {
+		if e.absolutize(f.Path) == from {
+			return !f.MTime.IsZero() && (info.Size() != f.Size || info.ModTime().Unix() != f.MTime.Unix())
+		}
+	}
+	return true
 }
 
 // displaySource returns a step source in selector form. Only the files of an

@@ -36,8 +36,9 @@ func (e *InProgressError) Error() string {
 const maxMissingPaths = 10
 
 // SourceMissingError signals that apply refused a plan before its first
-// effect because files it moves are not there. Paths lists the first of them
-// in selector form; Total counts all.
+// effect because files it moves are not there, or are no longer the files that
+// were staged as trash. Paths lists the first of them in selector form; Total
+// counts all.
 type SourceMissingError struct {
 	Paths []string
 	Total int
@@ -51,7 +52,7 @@ func (e *SourceMissingError) add(path string) {
 }
 
 func (e *SourceMissingError) Error() string {
-	msg := "reconcile: nothing was changed: files to move are missing, or used by an earlier step of the plan: " +
+	msg := "reconcile: nothing was changed: files to move are missing, changed since they were staged as trash, or used by an earlier step of the plan: " +
 		strings.Join(e.Paths, ", ")
 	if more := e.Total - len(e.Paths); more > 0 {
 		msg += fmt.Sprintf(" and %d more", more)

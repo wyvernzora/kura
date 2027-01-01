@@ -498,7 +498,8 @@ resolves manually.
 
 Before its first change, apply checks that every file it moves is there,
 is a regular file, and is not used by two steps of the plan. If not, it
-changes nothing but the plan log. A missing or doubly used file fails
+changes nothing but the plan log. A missing or doubly used file, or a
+file staged as trash whose size or modification time has changed, fails
 with `not_found`: `data.paths` lists the first ten such files and
 `data.total` counts all. An existing target, denied permissions, a full
 disk, or a file that disappears during the apply still stop it between
