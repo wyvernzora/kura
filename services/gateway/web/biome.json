@@ -48,6 +48,7 @@
       "!**/dist",
       "!**/storybook-static",
       "!**/node_modules",
+      "!**/src/api/gen",
       "!**/src/routeTree.gen.ts"
     ]
   }
