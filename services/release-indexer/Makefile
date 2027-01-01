@@ -40,9 +40,9 @@ gen-types:
 	  GOOS= GOARCH= GOWORK=off go tool -modfile=tools/oapi-codegen/go.mod oapi-codegen \
 	  -config tools/oapi-codegen/config.yaml /dev/stdin
 
-# check-gen regenerates and fails if the committed file drifted. CI runs it.
+# check-gen regenerates and fails if the file drifted or is not in Git. CI runs it.
 check-gen: gen-types
-	@git diff --exit-code -- pkg/api/wire.gen.go \
+	@git diff --exit-code -- pkg/api/wire.gen.go && ! git ls-files --others -- pkg/api/wire.gen.go | grep . \
 	  || (echo "pkg/api/wire.gen.go is stale; run 'make gen-types' and commit the result" && exit 1)
 
 fmt:
