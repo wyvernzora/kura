@@ -18,8 +18,5 @@ image that carries all three live one level up in `services/gateway`.
   `src/api/releaseTypes.ts` and mirror
   `services/release-indexer/pkg/api/{release,queue}.go`.
 
-Today the SPA covers the library service plus the release indexer's
-attention queue (`/releases`); backup views land here as that service
-grows its surface. The gateway's single origin is the composition
-point — pages call each leaf API directly, and there are no
-aggregation endpoints.
+The SPA covers the library. The Releases page remains available in
+Storybook only. The gateway still serves the release indexer API.

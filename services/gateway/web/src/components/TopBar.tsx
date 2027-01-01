@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef } from 'react';
+import { type ButtonHTMLAttributes, useEffect, useRef } from 'react';
 
 import { useResolveSearch } from '@/api/hooks';
 import { SearchField } from '@/components/SearchField';
@@ -198,43 +198,14 @@ function barChrome(scrolled: boolean): string {
   );
 }
 
-/**
- * Slim mobile chrome for the searchless pages (Settings, Trash,
- * Releases). They have no search field, so on desktop AppShell renders
- * no bar at all; below `md` the hamburger still has to live somewhere
- * or the drawer becomes unreachable. The bar's title doubles as the
- * page heading on mobile — those pages hide their own h1 below `md` so
- * the word appears once.
- *
- * `action` is an optional trailing control pinned to the right edge,
- * mirroring the hamburger. Releases uses it for its refresh button:
- * the page's own desktop header carries that control, but below `md`
- * this bar is the only chrome there is.
- *
- * `back` is an optional leading control between the hamburger and the
- * title — the same slot the full top bar gives the back-to-library
- * pill on detail routes. Releases uses it for its detail view's back
- * button.
- */
-export function PageMobileBar({
-  title,
-  onMenu,
-  back,
-  action,
-}: {
-  title: string;
-  onMenu: () => void;
-  back?: ReactNode;
-  action?: ReactNode;
-}) {
+/** Settings and Trash hide their own headings on mobile. Keep the drawer reachable. */
+export function PageMobileBar({ title, onMenu }: { title: string; onMenu: () => void }) {
   const scrolled = useScrolled();
   return (
     <header className={cn(barChrome(scrolled), 'md:hidden')}>
       <div className="flex h-[72px] items-center gap-3 px-[18px]">
         <HamburgerButton onClick={onMenu} />
-        {back}
         <span className="font-semibold text-[15px] text-ink tracking-[-0.2px]">{title}</span>
-        {action && <div className="ml-auto flex items-center">{action}</div>}
       </div>
     </header>
   );
@@ -245,11 +216,7 @@ export function PageMobileBar({
  * exactly — 38 px, radius 8, surface fill, card shadow, no border — so
  * the bar reads as one control strip rather than loose buttons.
  */
-export function PageBarIconButton({
-  className,
-  type,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
+function PageBarIconButton({ className, type, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type={type ?? 'button'}
