@@ -20,6 +20,12 @@ func (e *InProgressError) Data() map[string]any {
 	}
 }
 
+func (e *SourceMissingError) Kind() string     { return errkind.KindNotFound }
+func (e *SourceMissingError) Category() string { return errkind.CategoryInternalError }
+func (e *SourceMissingError) Data() map[string]any {
+	return map[string]any{"paths": e.Paths, "total": e.Total}
+}
+
 func (e *ApplyStepError) Kind() string     { return errkind.KindApplyStepFailed }
 func (e *ApplyStepError) Category() string { return errkind.CategoryInternalError }
 func (e *ApplyStepError) Data() map[string]any {

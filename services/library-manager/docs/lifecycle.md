@@ -148,8 +148,6 @@ missing media records, refresh mediainfo. Does not move files.
 - Provider call fails (transport error, rate limit) → scan errors out
   before touching filesystem records. Operator retries when network
   is available.
-- Series has staged episodes (unreconciled) → scan is disallowed.
-  Caller must reconcile or reset first.
 - File claims a slot that does not exist in the spine → not adopted;
   surfaced as an orphan with a slot-not-in-spine note.
 - Two files claim the same EpisodeRef (different filenames, both
@@ -196,7 +194,7 @@ missing media records, refresh mediainfo. Does not move files.
   Planner correctness invariant — has explicit test coverage.
 - An active record exists at the EpisodeRef but the underlying media
   file is missing (Unavailable) → stage proceeds without `--replace`.
-  Reconcile places the new file with no trash step.
+  Run `scan` before `reconcile plan` (see Workflow 5).
 - A staged record already exists at the EpisodeRef and `--replace`
   was not passed → error. Caller must `reset` first or pass
   `--replace`.
@@ -231,9 +229,10 @@ missing media records, refresh mediainfo. Does not move files.
 - `--replace` passed but no active record exists → treated as a
   normal stage. `--replace` is tolerated but not required (see
   Workflow 4 edge cases).
-- `--replace` passed but the active record's file is missing
-  (Unavailable) → reconcile skips the trash step with a warning and
-  places the new file. `--replace` is tolerated but not required.
+- The active record's file is missing (Unavailable) → `--replace` is
+  tolerated but not required. Run `scan` before `reconcile plan`: it
+  drops the record. Otherwise the plan still moves the missing file to
+  trash, and apply refuses it.
 - Staged file is identical to the active file (same hash) → reconcile
   warns; the plan surfaces the warning before any apply.
 - Trash move fails (permissions, no space) → reconcile halts before
@@ -256,6 +255,8 @@ e.g. a BD batch displacing WEB episode downloads.
 
 - Batch is incomplete (e.g. 11 of 12 episodes) → caller stages what
   is available. Missing slots retain existing actives.
+- A file that the plan moves is missing → apply fails with `not_found`
+  and changes nothing. See [Recovery](#recovery-and-surgery).
 - Reconcile fails mid-execution → see [Recovery](#recovery-and-surgery).
 - Some episodes in the batch had no prior active (were Missing) → no
   trash step for those; they are handled as regular stages within
@@ -495,33 +496,49 @@ mid-execution, some operations have happened and others have not.
 Kura does not automatically resume or rollback; the operator/agent
 resolves manually.
 
+Before its first change, apply checks that every file it moves is there,
+is a regular file, and is not used by two steps of the plan. If not, it
+changes nothing but the plan log. A missing or doubly used file fails
+with `not_found`: `data.paths` lists the first ten such files and
+`data.total` counts all. An existing target, denied permissions, a full
+disk, or a file that disappears during the apply still stop it between
+two steps (`apply_step_failed`).
+
 A JSONL file is written for every reconcile plan at
 `<series>/.kura/reconcile/<token>.jsonl`. Line 1 is the immutable
 plan header; lines 2..N are the planned steps; subsequent lines are
 append-only events written by `reconcile apply` (one per move
 attempt plus a terminal `result`). The log is forensic: it makes
 "what state is the series in after this failure?" answerable by
-inspection rather than guesswork. Each completed trashing event also
-leaves a `meta.json` inside its ULID directory under
-`<series>/.kura/trash/`, providing self-describing forensic context
-independent of the plan log.
+inspection rather than guesswork. Each trash entry also has a
+`meta.json` inside its ULID directory under `<series>/.kura/trash/`. It
+is written before the first move, so it does not show that a file moved.
 
-**Recovery journey for a failed reconcile:**
+**After a refused apply** (nothing was changed): put the files back and
+apply the same token. Otherwise `reset` the staged entry that needs the
+file, if there is one, `scan`, stage the entry again if it is still
+wanted, and plan. Always scan: without it, planning can return the same
+plan or keep a record of a file that is gone. After the scan, stage a
+companion left over from a video that is gone as trash. Otherwise the
+next scan attaches it to a new video of the same name.
 
-1. Reconcile fails or is interrupted. Kura returns an error
-   indicating which step failed.
-2. User or agent calls `show <selector>`. The response surfaces
-   inconsistencies between staged intent, recorded metadata, and
-   observed filesystem state.
-3. Caller chooses one of:
-   - **Continue forward.** Stage and reconcile the remaining changes
-     individually, working with whatever partial state exists.
-   - **Surgery + scan.** If the series's metadata is wedged badly,
-     perform recovery surgery (matrix below) to bring metadata back
-     in line with filesystem.
-   - **Manual cleanup + scan.** Move files around manually outside
-     Kura to reach a known-good filesystem state, then `scan` to
-     resync metadata.
+**After a partial apply** (`apply_step_failed`, a shutdown or job timeout
+during the apply, or a crash once its claim is cleared), files may have
+moved, but the metadata is usually the old one:
+
+1. Look at the series (`show`). If the new files are already recorded and
+   nothing is staged, the apply was complete. Otherwise fix the cause,
+   note the staged entries, then `reset --all`.
+2. If a media file arrived without its companion, move the companion next
+   to it by hand and give it the same base name. Stage takes no
+   companions for a recorded file.
+3. `scan`.
+4. Stage again what has not arrived. A partly moved extras directory needs
+   a new prefix, because its target exists. Stage a companion left over
+   from a replaced episode as trash. If an episode that arrived had
+   attrs, or a source that Kura does not recognise (scan makes it
+   unknown), stage it in place (`series:` media) with them.
+5. Plan and apply.
 
 There is no `reconcile rollback` or `reconcile resume` operation. The
 recovery affordances are the standard verbs (`stage`, `reconcile`,
@@ -551,7 +568,7 @@ is designed assuming this escape hatch exists.
 | `series.json` is parseable but logically wedged in some other way | Operator removes `series.json`. Then `import <directory> [terms...]` and `scan <selector>` to rebuild from filesystem + provider. |
 | Wedged plan log files | Operator removes the offending JSONL files in `<series>/.kura/reconcile/`. They are append-only forensic; no verb consults them outside `reconcile apply`'s own token lookup. |
 | Spine is significantly out of date relative to current TVDB state | `scan <selector>` to refresh. |
-| A reconcile failed mid-execution and the series is in an inconsistent state | Standard verbs (`stage`, `reconcile`, `scan`) plus targeted surgery resolve it. Inspect the plan JSONL or trash `meta.json` for what already happened. |
+| A reconcile failed mid-execution and the series is in an inconsistent state | Follow "After a partial apply" above. The plan JSONL shows which moves were done. After a crash the first step without an event may be done too: check its source and target. If there are two files, the target may be an unfinished copy. |
 | Reconcile placed an active file in trash unexpectedly (planner bug or staged-intent mistake) | (1) `kura trash list <selector>` to identify the trashed file. (2) `kura trash restore <selector> <ULID>` to put it back at its original path. (3) `kura reset --all <selector>` to clear staged intent that may re-trigger the same plan on next reconcile. (4) Optionally `kura scan` to refresh metadata. |
 | In-progress claim from crashed apply blocks new operations | `kura reconcile recover <selector>` (adds `--force` if cross-host). |
 

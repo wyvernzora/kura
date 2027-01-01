@@ -113,8 +113,8 @@ type Owner struct {
 
 	// EpisodeIntent populated when Kind == OwnerEpisode. Captures the
 	// high-level intent ("add" / "move" / "replace") so the response
-	// projection can surface it. Pure metadata; does not affect step
-	// execution.
+	// projection can surface it. Apply reads it only for its source
+	// check.
 	EpisodeIntent string
 
 	// TrashID populated when Kind == OwnerTrash. ULID string;
