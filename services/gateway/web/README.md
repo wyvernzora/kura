@@ -1,11 +1,11 @@
 # kura gateway — web UI
 
 The kura suite's web UI: a static SPA built here and served by the
-gateway's Caddy, which also reverse-proxies `/api/*` and `/mcp/v1` — one
-origin for the browser, no CORS.
+gateway's Caddy, which also reverse-proxies `/api/*`, `/mcp/v1` and
+`/mcp/v2` — one origin for the browser, no CORS.
 
-This directory is the SPA only. The Caddyfile, the MCP bridge, and the
-image that carries all three live one level up in `services/gateway`.
+This directory is the SPA only. The Caddyfile, the MCP servers, and the
+image that carries them all live one level up in `services/gateway`.
 
 - Build: `make build` (Vite). Dev: `make dev`.
 - Image: `kura-gateway`, built from `services/gateway`.
