@@ -1510,7 +1510,7 @@ export type applySeriesReconcileErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Another job is running for this series (busy), and nothing was started. data.existing names it. Poll get_job with data.existing.jobId until that job has finished. If it was an apply that failed, follow the failure guidance above instead. Otherwise the token is usually stale by then, so plan again and show the new plan to the user.
+     * Another job is running for this series (busy), and nothing was started. data.existing names it. The description of the operation says what to do.
      */
     409: ErrorEnvelope;
     /**
@@ -1685,7 +1685,7 @@ export type scanSeriesErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Another job is running for this series (busy), and nothing was started. data.existing names it. Poll get_job with data.existing.jobId until that job has finished, then submit again. For a stage, read the series with get_series first: with replace, a stage overwrites what the other job staged, with its attrs and companions. Submit it again only if it still does what was meant. If the other job was an apply that failed, follow the failure guidance of apply_series_reconcile instead.
+     * Another job is running for this series (busy), and nothing was started. data.existing names it. The description of the operation says what to do.
      */
     409: ErrorEnvelope;
     /**
@@ -1727,7 +1727,7 @@ export type stageSeriesMediaErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * Another job is running for this series (busy), and nothing was started. data.existing names it. Poll get_job with data.existing.jobId until that job has finished, then submit again. For a stage, read the series with get_series first: with replace, a stage overwrites what the other job staged, with its attrs and companions. Submit it again only if it still does what was meant. If the other job was an apply that failed, follow the failure guidance of apply_series_reconcile instead.
+     * Another job is running for this series (busy), and nothing was started. data.existing names it. The description of the operation says what to do.
      */
     409: ErrorEnvelope;
     /**

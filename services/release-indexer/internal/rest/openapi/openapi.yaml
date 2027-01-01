@@ -10,7 +10,8 @@ info:
     queue for an external matcher.
 
     This document lists only the operations meant for agents. The service has
-    more routes.
+    more routes. Ingesting releases, working the queue and correcting a match are
+    operator work. If the user asks for one of these, say so.
 
     A release is identified by its infohash, the v1 btih as 40 lower-case hex
     digits. A ref names the series a release was matched to, as an opaque
