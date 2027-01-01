@@ -28,7 +28,7 @@ logging.getLogger("fastmcp").setLevel(logging.CRITICAL)
 
 RETRY_SECONDS = 5
 REFRESH_SECONDS = 30
-BUDGET = 80 << 10
+BUDGET = 128 << 10
 OMITTED = (
     "Too large: each omittedBytes stands for a value left out. Repeat the same request narrowed, for example "
     "with a filter or a smaller page, before you follow a cursor."
@@ -71,7 +71,7 @@ Arguments = extend(Draft202012Validator, {"properties": only_listed})
 
 
 class Calls(Middleware):
-    """Checks the arguments of a call, bounds its answer and logs its outcome."""
+    """Checks the arguments of a call, bounds an answer that can be had again, and logs the outcome."""
 
     async def on_call_tool(self, context, call_next):
         name, started, outcome = context.message.name, time.monotonic(), "cancelled"
@@ -82,6 +82,8 @@ class Calls(Middleware):
                     raise ValidationError(f"Invalid arguments: {problems[:2000]}")
             result = await call_next(context)
             outcome = "ok"
+            if not (tool.annotations and tool.annotations.read_only_hint):
+                return result
             answer = result.structured_content or {"result": result.content}
             fitting = fit(answer)
             return result if fitting is answer else ToolResult(structured_content=fitting)

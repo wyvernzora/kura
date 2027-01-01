@@ -205,7 +205,7 @@ async def test_passes_listed_arguments_and_free_form_maps_on(origin, call):
             {"id": "1", "state": "done", "small": [1], "result": ["é" * 50] * 2000},
             {"id": "1", "state": "done", "small": [1], "result": {"omittedBytes": 206001}},
         ),
-        (["x" * 100_000], {"result": {"omittedBytes": 100_004}}),
+        (["x" * 200_000], {"result": {"omittedBytes": 200_004}}),
         ({str(n): n for n in range(20_000)}, {}),
     ],
 )
@@ -217,8 +217,21 @@ async def test_bounds_large_answers(origin, call, sent, want):
     assert json.loads(result.content[0].text) == result.structured_content
 
 
+async def test_bounds_only_answers_that_can_be_had_again(origin, call):
+    sent = {"token": "t", "plan": ["x" * 1000] * 140}
+    origin.answers["/stock"] = origin.answers["/shop/fruit/fig/order"] = 200, sent
+    whole = await call("order_fruit", {"name": "fig"})
+    assert whole.structured_content == sent and json.loads(whole.content[0].text) == sent
+    bounded = await call("get_stock", {})
+    assert bounded.structured_content == {
+        "token": "t",
+        "plan": {"omittedBytes": 140_421},
+        "_omitted": server.OMITTED,
+    }
+
+
 async def test_leaves_an_answer_within_the_budget_alone(origin, call):
-    sent = {"items": ["x" * 1000] * 79}
+    sent = {"items": ["x" * 1000] * 130}
     origin.answers["/stock"] = 200, sent
     assert (await call("get_stock", {})).structured_content == sent
 
@@ -246,7 +259,7 @@ async def test_reports_a_service_without_an_error_of_its_own_as_unavailable(orig
 
 
 async def test_bounds_large_errors(origin, call):
-    origin.answers["/stock"] = 400, {"kind": "bad", "message": "no", "data": ["x" * 100_000]}
+    origin.answers["/stock"] = 400, {"kind": "bad", "message": "no", "data": ["x" * 200_000]}
     text = error(await call("get_stock", {}))
     assert len(text) < 1000 and json.loads(text)["kind"] == "bad"
 

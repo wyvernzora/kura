@@ -399,8 +399,10 @@ Two MCP endpoints offer the same tools, as Streamable HTTP:
   - It serves once it has both contracts, and reads them again every 30
     seconds. If one cannot be loaded, the last good one stays.
   - It calls the services through the gateway's own listener. An argument
-    that the contract does not list is refused before any call. Answers over
-    80 KiB of JSON lose their largest top-level values.
+    that the contract does not list is refused before any call.
+  - An answer of a GET operation over 128 KiB of JSON loses its largest
+    top-level values, because the request can be repeated narrowed. Answers
+    of all other operations arrive whole. Errors have the same bound as GET.
   - It logs one line for each call to stderr (`component` is `mcp-v2`) and
     has no metrics.
   - If it exits, `entrypoint.sh` starts it again after 5 seconds. Caddy, the
