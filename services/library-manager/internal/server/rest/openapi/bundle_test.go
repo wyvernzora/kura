@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 )
 
 func operations(doc *openapi3.T) map[string]*openapi3.Operation {
@@ -51,6 +53,55 @@ func TestGenerate_AgentOperations(t *testing.T) {
 	// Where a caller finds the skipped files when its client cut the result.
 	if description := operations(doc)["get_job"].Description; !strings.Contains(description, "statusUrl") {
 		t.Errorf("get_job does not say where the whole job is: %s", description)
+	}
+}
+
+// A client puts these values into the path, where an empty one or the name of
+// a fixed route would select another operation.
+func TestBundle_ShapesPathParameters(t *testing.T) {
+	values := map[string]struct{ accepted, refused []string }{
+		"ref": {
+			accepted: []string{"tvdb:370070", "anidb:1", "other:a:b", " tvdb:370070 ", "tvdb:\n1"},
+			refused:  []string{"", ":", ":1", "tvdb:", "import", "resolve"},
+		},
+		"jobId": {
+			accepted: []string{"01JZ0000000000000000000000"},
+			refused:  []string{""},
+		},
+	}
+	for _, ref := range values["ref"].accepted {
+		if _, err := refs.ParseMetadata(ref); err != nil {
+			t.Errorf("the service does not accept %q: %v", ref, err)
+		}
+	}
+	raw, err := Bundle("openapi.yaml", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := openapi3.NewLoader().LoadFromData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, op := range operations(doc) {
+		for _, parameter := range op.Parameters {
+			if parameter.Value.In != openapi3.ParameterInPath {
+				continue
+			}
+			name, schema := parameter.Value.Name, parameter.Value.Schema.Value
+			if len(values[name].accepted) == 0 {
+				t.Errorf("%s: no values to check %s with", id, name)
+			}
+			for _, value := range values[name].accepted {
+				if err := schema.VisitJSON(value); err != nil {
+					t.Errorf("%s refuses %s %q: %v", id, name, value, err)
+				}
+			}
+			for _, value := range values[name].refused {
+				if schema.VisitJSON(value) == nil {
+					t.Errorf("%s accepts %s %q", id, name, value)
+				}
+			}
+		}
 	}
 }
 
