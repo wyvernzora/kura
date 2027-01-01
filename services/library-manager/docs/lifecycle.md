@@ -526,37 +526,42 @@ file, if there is one, `scan`, stage the entry again if it is still
 wanted, and plan. Always scan: without it, planning can return the same
 plan or keep a record of a file that is gone. After the scan, stage a
 companion left over from a video that is gone as trash. Otherwise the
-next scan attaches it to a new video of the same name.
+next scan attaches it to a new video of the same name. After a crash,
+follow "After a partial apply" instead, also when the next apply fails
+with `not_found`.
 
 **After a partial apply** (`apply_step_failed`, a shutdown or job timeout
 during the apply, or a crash once its claim is cleared), files may have
 moved, but the metadata is usually the old one:
 
 1. Look at the series (`show`). If the new files are already recorded and
-   nothing is staged, the apply was complete. Otherwise fix the cause,
-   note the staged entries, then `reset --all`.
+   nothing is staged, the apply was complete; if `list` disagrees, run
+   `kura reindex`. Otherwise fix the cause, note the staged entries, then
+   `reset --all`.
 2. If a media file arrived without its companion, move the companion next
    to it by hand and give it the same base name. Stage takes no
    companions for a recorded file.
 3. `scan`.
-4. Stage again what has not arrived. A partly moved extras directory needs
+4. Stage again what has not arrived. A file that arrived by copy can still
+   be in the inbox too: do not stage it. A partly moved extras directory needs
    a new prefix, because its target exists. Stage a companion left over
    from a replaced episode as trash. If an episode that arrived had
    attrs, or a source that Kura does not recognise (scan makes it
-   unknown), stage it in place (`series:` media) with them.
+   unknown), stage it in place (`series:` media) with them. Do the same,
+   with the right attrs or none, if it replaced a file of the same name
+   that had attrs: scan keeps the old ones.
 5. Plan and apply.
 
 There is no `reconcile rollback` or `reconcile resume` operation. The
 recovery affordances are the standard verbs (`stage`, `reconcile`,
 `scan`) plus operator surgery on `.kura/`.
 
-**Stuck-claim recovery:** if `reconcile apply` was interrupted
-mid-flight, the in-progress claim recorded in `series.json` may
-remain. `kura reconcile recover <selector>` clears it. By default the
-recover verb only breaks claims whose holder process is no longer
-running on the same host; `--force` breaks any claim unconditionally.
-On library-manager server startup, a one-shot sweep clears same-host stale
-claims automatically (see [deployment.md](deployment.md)).
+**Stuck-claim recovery:** a crash during `reconcile apply` leaves the
+in-progress claim in `series.json`. The library-manager server clears
+dead claims of its own host at startup (see [deployment.md](deployment.md)).
+`kura reconcile recover <selector>` does the same for one series; with
+`--force --confirm` it breaks any claim. Clearing a claim repairs
+nothing else: follow "After a partial apply".
 
 ### Recovery matrix
 
@@ -576,7 +581,7 @@ is designed assuming this escape hatch exists.
 | Spine is significantly out of date relative to current TVDB state | `scan <selector>` to refresh. |
 | A reconcile failed mid-execution and the series is in an inconsistent state | Follow "After a partial apply" above. The plan JSONL shows which moves were done. After a crash the first step without an event may be done too: check its source and target. The target is never a cut-off copy: until a copy between file systems is complete, it is a hidden `.kura-copy-<random>.partial` in the target directory. Each killed copy leaves one such file, which scan ignores. `find <library>/ -name '.kura-copy-*.partial'` lists them; delete them while no apply or restore runs. |
 | Reconcile placed an active file in trash unexpectedly (planner bug or staged-intent mistake) | (1) `kura trash list <selector>` to identify the trashed file. (2) `kura trash restore <selector> <ULID>` to put it back at its original path. (3) `kura reset --all <selector>` to clear staged intent that may re-trigger the same plan on next reconcile. (4) Optionally `kura scan` to refresh metadata. |
-| In-progress claim from crashed apply blocks new operations | `kura reconcile recover <selector>` (adds `--force` if cross-host). |
+| In-progress claim from crashed apply blocks new operations | Restart the server, or `kura reconcile recover <selector>` (`--force --confirm` if cross-host). Then follow "After a partial apply" above. |
 
 ### Principles
 

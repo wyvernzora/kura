@@ -108,7 +108,7 @@ func TestRecoverStaleClaims_LeavesLiveClaimAsBusy(t *testing.T) {
 	plantStartupClaim(t, deps, refsList[0], coord.Holder{
 		Op:      "reconcile_apply",
 		Token:   "live-claim",
-		PID:     os.Getpid(), // current PID → live, not stale
+		PID:     os.Getppid(), // another live process
 		Host:    host,
 		Started: time.Now().UTC().Truncate(time.Second),
 	})

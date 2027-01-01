@@ -11,6 +11,7 @@ import (
 	"github.com/wyvernzora/kura/services/library-manager/internal/coord"
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/refs"
 	"github.com/wyvernzora/kura/services/library-manager/internal/domain/series"
+	"github.com/wyvernzora/kura/services/library-manager/internal/progress"
 	"github.com/wyvernzora/kura/services/library-manager/internal/storage/seriesfile"
 	"github.com/wyvernzora/kura/services/library-manager/internal/workflow"
 )
@@ -72,7 +73,7 @@ func TestRecoverReconcile_RefusesAliveSameHost(t *testing.T) {
 	plantClaim(t, deps, ref, coord.Holder{
 		Op:      "reconcile_apply",
 		Token:   "abc123",
-		PID:     os.Getpid(),
+		PID:     os.Getppid(),
 		Host:    host,
 		Started: time.Now().UTC().Truncate(time.Second),
 	})
@@ -80,6 +81,25 @@ func TestRecoverReconcile_RefusesAliveSameHost(t *testing.T) {
 	var busy *coord.BusyError
 	if !errors.As(err, &busy) {
 		t.Fatalf("err = %v, want BusyError", err)
+	}
+}
+
+// Our own PID marks a claim as dead only because a running apply holds the
+// series lock: Recover must wait for it before it looks at the claim.
+func TestRecoverReconcile_WaitsForRunningApply(t *testing.T) {
+	f := newApplyFixture(t)
+	f.stage(workflow.StageInput{Episodes: []workflow.EpisodeStageItem{{Episode: f.e1, Media: f.inboxFile("v1.mkv")}}})
+	waited := errors.New("apply reported no start")
+	ctx := progress.With(context.Background(), func(ctx context.Context, ev progress.Event) {
+		if ev.Stage == "reconcile_apply" && ev.Status == progress.StartStatus {
+			ctx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+			defer cancel()
+			_, waited = workflow.RecoverReconcile(ctx, f.deps, workflow.RecoverReconcileInput{Ref: f.ref})
+		}
+	})
+	_, err := workflow.ApplyReconcile(ctx, f.deps, workflow.ApplyReconcileInput{Ref: f.ref, Token: f.plan()}).Wait(ctx)
+	if err != nil || !errors.Is(waited, context.DeadlineExceeded) {
+		t.Fatalf("apply: %v; recover: %v, want it to wait for the lock", err, waited)
 	}
 }
 
@@ -151,7 +171,7 @@ func TestRecoverReconcile_ForceBreaksAliveSameHost(t *testing.T) {
 	plantClaim(t, deps, ref, coord.Holder{
 		Op:      "reconcile_apply",
 		Token:   "abc123",
-		PID:     os.Getpid(),
+		PID:     os.Getppid(),
 		Host:    host,
 		Started: time.Now().UTC().Truncate(time.Second),
 	})

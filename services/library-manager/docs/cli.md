@@ -117,7 +117,7 @@ filters.
 | Verb | Purpose |
 |------|---------|
 | `kura reindex` | Rebuild `.kura/index.jsonl` source snapshots from per-series metadata. |
-| `kura reconcile recover <selector> [--force]` | Clear a stuck `in_progress` claim. Without `--force`, only breaks claims whose holder process is gone on the same host. |
+| `kura reconcile recover <selector> [--force --confirm]` | Clear a stuck `in_progress` claim. Without `--force`, only breaks claims of this host whose apply no longer runs. |
 
 ## Output
 

@@ -102,17 +102,25 @@ operational repair, not a reason to roll back a 100+ GB move.
 
 ### Stuck-claim recovery
 
-The library-manager server runs a one-shot recovery sweep at boot: it
-iterates the index, loads each series's `series.json`, and clears any
-`inProgress` claim whose holder's PID is gone on the same host. This
-is the auto-healing path for a pod that died mid-`reconcile apply`
-(OOMKill, eviction, rolling update). Cross-host stale claims and live
-same-host claims are logged but left alone; surface those manually
-with `kura reconcile recover --force` after confirming the prior
-writer is gone. The sweep depends on `KURA_HOST_ID` being stable
-across restarts — if you let it default to a per-container hostname,
-the new pod looks like a different host and the sweep treats every
-prior claim as cross-host.
+At startup the library-manager server clears every `in_progress` claim
+that a `reconcile apply` left behind when it died on the same host
+(OOMKill, eviction). The host is the same when `KURA_HOST_ID` is. The
+apply is dead when its process is gone, or when the claim carries the
+server's own PID, as is usual in a container. So the sweep works outside
+and inside a container, if `KURA_HOST_ID` is fixed. With the default
+per-container hostname, a new container counts as another host.
+
+Claims of another host or another live process are logged and left
+alone. Clear them with
+`kura reconcile recover <selector> --force --confirm` after confirming
+that the prior writer is gone.
+
+Two servers with one `KURA_HOST_ID` at the same time are not supported,
+so do not use a rolling update. The second server can clear the claim of
+an apply that the first still runs. Both can then move files of that
+series, and the running apply fails at its end with `claim_stolen`: its
+files have moved, but the metadata is the old one. See "After a partial
+apply" in [lifecycle.md](lifecycle.md#recovery-and-surgery).
 
 ### Health probe
 
