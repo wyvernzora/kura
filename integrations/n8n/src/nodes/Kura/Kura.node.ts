@@ -439,7 +439,7 @@ async function executeSeries(this: IExecuteFunctions): Promise<INodeExecutionDat
 			return [[{ json: status }]];
 		} catch (error) {
 			if (this.continueOnFail()) {
-				return [[{ json: { error: (error as Error).message } }]];
+				return [[{ json: { error: errorText(error) } }]];
 			}
 			throw new NodeApiError(this.getNode(), error as JsonObject);
 		}
@@ -466,7 +466,7 @@ async function executeSeries(this: IExecuteFunctions): Promise<INodeExecutionDat
 				out.push({ json: result, pairedItem: { item: i } });
 			} catch (error) {
 				if (this.continueOnFail()) {
-					out.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
+					out.push({ json: { error: errorText(error) }, pairedItem: { item: i } });
 					continue;
 				}
 				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
@@ -903,6 +903,12 @@ function submitInfohash(body: IDataObject): string {
 function submitRef(body: IDataObject): string {
 	const ref = body.ref;
 	return typeof ref === 'string' ? ref : '';
+}
+
+// n8n keeps the server's own text in description, behind a generic message.
+function errorText(error: unknown): string {
+	const { message, description } = error as NodeApiError;
+	return description ? `${message}: ${description}` : message;
 }
 
 function statusCode(error: unknown): number | undefined {

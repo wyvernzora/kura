@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const { NodeApiError } = require('n8n-workflow');
 const { KuraApi } = require('../dist/credentials/KuraApi.credentials.js');
 const { Kura } = require('../dist/nodes/Kura/Kura.node.js');
 const { KuraQueueTrigger } = require('../dist/nodes/KuraQueueTrigger/KuraQueueTrigger.node.js');
@@ -11,7 +12,7 @@ const REF = 'tvdb:370070';
 const HASH = '0123456789abcdef0123456789abcdef01234567';
 const AUTH = { Authorization: 'Bearer product-token' };
 
-function harness({ parameters, responses, items = [{ json: {} }] }) {
+function harness({ parameters, responses, items = [{ json: {} }], continueOnFail = false }) {
 	const calls = [];
 	const queued = [...responses];
 	const respond = async (request) => {
@@ -24,7 +25,7 @@ function harness({ parameters, responses, items = [{ json: {} }] }) {
 	return {
 		calls,
 		context: {
-			continueOnFail: () => false,
+			continueOnFail: () => continueOnFail,
 			getCredentials: async (name) => {
 				assert.equal(name, 'kuraApi');
 				return { baseUrl: `${BASE_URL}/`, bearerToken: 'product-token' };
@@ -56,8 +57,8 @@ function harness({ parameters, responses, items = [{ json: {} }] }) {
 	};
 }
 
-async function execute(parameters, responses, items) {
-	const test = harness({ parameters, responses, items });
+async function execute(parameters, responses, items, continueOnFail) {
+	const test = harness({ parameters, responses, items, continueOnFail });
 	const output = await Kura.prototype.execute.call(test.context);
 	test.assertDone();
 	return { calls: test.calls, output };
@@ -603,6 +604,47 @@ function request(method, path, body) {
 		}),
 		request('GET', '/api/library/v1/jobs/scanall-2'),
 	]);
+}
+
+// With "continue on fail" the item must say why the scan did not run. n8n puts
+// a generic headline in the error message and the server's text in description.
+for (const operation of ['scan', 'scanAll']) {
+	const busy = new NodeApiError(
+		{ name: 'Kura', type: 'n8n-nodes-kura.kura' },
+		Object.assign(new Error('Request failed with status code 409'), {
+			response: {
+				status: 409,
+				data: { kind: 'busy', message: 'library busy: reindex job job-1 already running' },
+			},
+		}),
+	);
+	const { output } = await execute(
+		{ resource: 'series', operation, ref: REF, metadataOnly: true, refresh: false, ordering: '' },
+		[busy],
+		undefined,
+		true,
+	);
+	assert.deepEqual(output[0], [
+		{
+			json: {
+				error:
+					'Your request is invalid or could not be processed by the service: library busy: reindex job job-1 already running',
+			},
+			...(operation === 'scan' ? { pairedItem: { item: 0 } } : {}),
+		},
+	]);
+
+	// A failed job carries its reason in the message and has no description.
+	const failed = await execute(
+		{ resource: 'series', operation, ref: REF, metadataOnly: true, refresh: false, ordering: '' },
+		[
+			{ jobId: 'scan-failed' },
+			{ state: 'failed', error: { kind: 'provider', message: 'TVDB unavailable' } },
+		],
+		undefined,
+		true,
+	);
+	assert.equal(failed.output[0][0].json.error, 'provider: TVDB unavailable');
 }
 
 // --- release: setStatus ---
