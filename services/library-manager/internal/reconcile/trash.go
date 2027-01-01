@@ -48,11 +48,12 @@ func planTrash(token string, seriesDir string, model *series.Series) ([]Step, er
 			Record:  recordFromStagedTrash(from, item),
 		}
 		out = append(out, makeFileMove(token, owner, libraryStep(from), to))
-		for _, c := range item.Companions {
+		for i, c := range item.Companions {
 			cFrom, err := relativizeUnderSeries(seriesDir, c.Path)
 			if err != nil {
 				return nil, err
 			}
+			owner.Record.Companions[i].Path = cFrom
 			cTo := paths.TrashRel(item.ID.String(), filepath.Base(c.Path))
 			out = append(out, makeFileMove(token, owner, libraryStep(cFrom), cTo))
 		}

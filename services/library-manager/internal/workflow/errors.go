@@ -183,6 +183,18 @@ func (e *TrashRestoreTargetExistsError) Error() string {
 	return fmt.Sprintf("workflow: trash restore %s for %q blocked: %d target paths already exist", e.ID, e.Ref, len(e.Targets))
 }
 
+// TrashRestorePlaceUnknownError signals a trash entry that holds the absolute
+// path of a companion, which does not tell its place in the series. Path is
+// the companion in trash.
+type TrashRestorePlaceUnknownError struct {
+	ID   string
+	Path string
+}
+
+func (e *TrashRestorePlaceUnknownError) Error() string {
+	return fmt.Sprintf("workflow: trash restore %s blocked: nothing was changed: the original place of %s in the series is not known; move the files of this entry by hand", e.ID, e.Path)
+}
+
 // InvalidCursorError signals the pagination cursor passed to List is
 // malformed (wrong length, bad encoding, or anchor missing despite a
 // matching view hash). Surfaces as KindInvalidCursor.

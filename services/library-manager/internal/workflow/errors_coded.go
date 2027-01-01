@@ -108,6 +108,12 @@ func (e *TrashRestoreTargetExistsError) Data() map[string]any {
 	}
 }
 
+func (e *TrashRestorePlaceUnknownError) Kind() string     { return errkind.KindConflict }
+func (e *TrashRestorePlaceUnknownError) Category() string { return errkind.CategoryInvalidParams }
+func (e *TrashRestorePlaceUnknownError) Data() map[string]any {
+	return map[string]any{"id": e.ID, "path": e.Path}
+}
+
 // --- episode-level invalid params --------------------------------------
 
 func (e *MetadataMissingEpisodeError) Kind() string     { return errkind.KindInvalidEpisode }
