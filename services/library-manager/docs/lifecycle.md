@@ -527,13 +527,13 @@ wanted, and plan. If only the active file of an episode is listed, keep
 its staged replacement: after the scan, the plan adds it. Always scan:
 without it, planning can return the same plan or keep a record of a file
 that is gone. The exception is a file staged as trash that is still
-there, changed or without its companion: reset the entry and stage it
-again without a scan between, because scan can make it the active file
-of its episode, which cannot be staged as trash. After the scan, stage a
-companion left over from a video that is gone as trash. Otherwise the
-next scan attaches it to a new video of the same name. After a crash,
-follow "After a partial apply" instead, also when the next apply fails
-with `not_found`.
+there, changed or without its companion: reset the entry, check that the
+file is still the one to trash, and stage it again without a scan
+between, because scan can make it the active file of its episode, which
+cannot be staged as trash. After the scan, stage a companion left over
+from a video that is gone as trash. Otherwise the next scan attaches it
+to a new video of the same name. After a crash, follow "After a partial
+apply" instead, also when the next apply fails with `not_found`.
 
 **After a partial apply** (`apply_step_failed`, a shutdown or job timeout
 during the apply, or a crash once its claim is cleared), files may have
