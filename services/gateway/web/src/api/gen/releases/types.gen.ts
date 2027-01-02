@@ -532,7 +532,7 @@ export type submitReleaseMatchErrors = {
      */
     404: Error;
     /**
-     * The claimToken is not the current one or its lease has ended (stale_lease), or the release is no longer claimable (no_active_lease). Nothing was recorded.
+     * The claimToken is not the current one, its lease has ended or its claim already took a verdict (stale_lease), or the release is no longer claimable (no_active_lease). This request recorded nothing.
      */
     409: Error;
     /**
