@@ -1,0 +1,41 @@
+name: Publish library probe candidate
+
+on:
+  push:
+    branches: [ci/s02-candidate-98c7edb]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-library:
+    if: github.repository == 'wyvernzora/kura' && github.event.created && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          ref: 98c7edb944b25e7f592feb50a9e39a1b607a8a6d
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4
+      - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4
+      - uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
+        with:
+          context: services/library-manager
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/wyvernzora/kura/library-manager:s02-98c7edb944b25e7f592feb50a9e39a1b607a8a6d
+          labels: |
+            org.opencontainers.image.title=kura-server
+            org.opencontainers.image.description=Anime-first library manager
+            org.opencontainers.image.source=https://github.com/wyvernzora/kura
+            org.opencontainers.image.version=main-98c7edb
+            org.opencontainers.image.revision=98c7edb944b25e7f592feb50a9e39a1b607a8a6d
+            org.opencontainers.image.licenses=MIT
+          build-args: VERSION=main-98c7edb
+          provenance: false
