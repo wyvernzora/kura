@@ -17,4 +17,7 @@ type Info struct {
 	// filled with junk; useful only as a heuristic fallback when
 	// filename source inference fails.
 	Title string `json:"title,omitempty"`
+	// NoTracks reports that the probe returned no track with a type, as
+	// mediainfo does, with exit status 0, for a file it cannot open.
+	NoTracks bool `json:"-"`
 }

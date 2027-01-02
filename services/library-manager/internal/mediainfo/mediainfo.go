@@ -104,8 +104,11 @@ func ParseJSON(data []byte) (media.Info, error) {
 		return media.Info{}, fmt.Errorf("decode JSON: %w", err)
 	}
 
-	out := media.Info{}
+	out := media.Info{NoTracks: true}
 	for _, track := range doc.Media.Tracks {
+		if strings.TrimSpace(track.Type) != "" {
+			out.NoTracks = false
+		}
 		switch strings.ToLower(track.Type) {
 		case "general":
 			if out.Title == "" {
