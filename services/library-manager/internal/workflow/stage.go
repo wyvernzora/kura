@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -164,8 +165,8 @@ func stageBatch(ctx context.Context, deps Deps, in StageInput) (api.StageResult,
 		return api.StageResult{}, err
 	}
 
-	// A probe that the end of ctx cut short looks like a bad file above, so
-	// the batch may be incomplete.
+	// The job can end after the last probe, or during items that do not look
+	// at ctx. Nothing of the batch is saved then.
 	if err := ctx.Err(); err != nil {
 		return api.StageResult{}, err
 	}
@@ -856,6 +857,55 @@ func validateExtraPrefix(prefix string) error {
 	return nil
 }
 
+var errNoTracks = errors.New("mediainfo reported no track")
+
+// trackInspector turns a probe without any track into an error. Scan uses the
+// plain inspector.
+type trackInspector struct {
+	media.Inspector
+}
+
+func (i trackInspector) Inspect(ctx context.Context, path string) (media.Info, error) {
+	info, err := i.Inspector.Inspect(ctx, path)
+	if err == nil && info.NoTracks {
+		return media.Info{}, errNoTracks
+	}
+	return info, err
+}
+
+// probeFailureReason maps a probe error to a fixed sentence. The error itself
+// can hold absolute paths and text that mediainfo took from an untrusted file.
+func probeFailureReason(err error) string {
+	if companion, ok := errors.AsType[*mediainfo.CompanionError](err); ok {
+		return fmt.Sprintf("companion %s could not be read", companion.RecordPath)
+	}
+	if _, ok := errors.AsType[*mediainfo.MissingBinaryError](err); ok {
+		return "the mediainfo command is missing"
+	}
+	if _, ok := errors.AsType[*mediainfo.RestrictionError](err); ok {
+		return "mediainfo could not be started under its file and TCP limits"
+	}
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "the probe timed out"
+	case errors.Is(err, errNoTracks):
+		return "mediainfo reported nothing about the file; it may be unreadable"
+	default:
+		return "the probe failed"
+	}
+}
+
+func logProbeFailure(deps Deps, sel selector.Path, reason string, err error) {
+	if deps.Logger == nil {
+		return
+	}
+	attrs := []any{"media", sel.String(), "reason", reason}
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		attrs = append(attrs, "exit", exit.ProcessState.String())
+	}
+	deps.Logger.Warn("stage: probe failed", attrs...)
+}
+
 func applyEpisodeItem(ctx context.Context, deps Deps, seriesRoot string, model *domainseries.Series, item resolvedEpisodeItem) (api.StageEpisodeResult, *api.StageSkip, error) {
 	// mediainfo probes the resolved abs path (the actual file on disk),
 	// but the record we persist carries the selector form so the
@@ -871,13 +921,18 @@ func applyEpisodeItem(ctx context.Context, deps Deps, seriesRoot string, model *
 			RecordPath: item.resolvedCompanionSels[i].String(),
 		})
 	}
-	record, err := mediainfo.NewBuilder(deps.Inspector).Build(ctx, builderInput)
+	record, err := mediainfo.NewBuilder(trackInspector{deps.Inspector}).Build(ctx, builderInput)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return api.StageEpisodeResult{}, nil, ctxErr
+		}
+		reason := probeFailureReason(err)
+		logProbeFailure(deps, item.Media, reason, err)
 		return api.StageEpisodeResult{}, &api.StageSkip{
 			Kind:   "episode",
 			Path:   item.Media.String(),
 			Code:   "probe_failed",
-			Reason: err.Error(),
+			Reason: reason,
 		}, nil
 	}
 	record.Attrs = media.CloneAttrs(item.Attrs)

@@ -53,7 +53,8 @@ airing_tail_days = 7
 # Optional; default = []. Ordered BCP-47 language tags.
 preferred_languages = []
 
-# Optional; default = "mediainfo".
+# Optional; default = "mediainfo". Name or path of the mediainfo executable
+# itself. On Linux it runs under file limits that refuse a wrapper script.
 mediainfo_command = "mediainfo"
 
 # Optional; default = "" (the production TVDB API).

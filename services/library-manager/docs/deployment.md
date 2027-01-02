@@ -100,6 +100,57 @@ mount UID/GID, parent setgid bit, `server.umask`, or existing file modes.
 For the intended single-writer personal-library deployment, this is an
 operational repair, not a reason to roll back a 100+ GB move.
 
+### Limits on mediainfo
+
+On Linux the server starts `mediainfo` under limits that the kernel enforces
+with Landlock. mediainfo can:
+
+- read the one media file that it is asked about;
+- read and execute its own executable;
+- list, read and execute everything below `/lib`, `/usr/lib` and `/lib64`, where
+  its libraries are. Do not put the library or the inbox below these.
+
+The kernel refuses to open any other file or directory, and to create, write,
+truncate, rename or delete a file. It also refuses to connect or bind a TCP
+socket, but an older kernel may not cover every way to open a TCP connection.
+
+This is not full isolation. Among the things that the limits do not cover are
+UDP, Multipath TCP, Unix sockets, signals to processes of the same user, and the
+mode, owner and times of files.
+
+mediainfo gets nothing from the environment of the server, which holds secrets.
+Its only variable is `LC_ALL=C.UTF-8`, because a mediainfo built for glibc needs
+a UTF-8 locale to open files with non-ASCII names. On a glibc system without the
+locale `C.UTF-8` (see `locale -a`) it reports nothing about such files: staging
+skips them, and a scan records them without resolution and codec. The published
+image is not affected.
+
+The server itself runs without these limits. On other systems, used for
+development only, mediainfo runs without them too, with the environment of the
+server.
+
+The limits need:
+
+- Linux 6.7 or later;
+- Landlock among the active security modules:
+  `grep landlock /sys/kernel/security/lsm` on the host;
+- a container runtime whose seccomp profile allows the system calls
+  `landlock_create_ruleset`, `landlock_add_rule` and `landlock_restrict_self`.
+
+There is no fallback. If the limits cannot be set, mediainfo does not start:
+
+- staging skips each episode with the code `probe_failed` and the reason
+  `mediainfo could not be started under its file and TCP limits`. The server
+  logs a warning with the same reason;
+- a scan that has to probe a file fails, and its job error says
+  `cannot set the file and TCP limits`, with the cause.
+
+`metadata.mediainfo_command` can name a mediainfo executable at any path. A
+wrapper script does not work, because its interpreter is outside the limits,
+and neither does an executable with libraries in other directories. The reason
+in staging is the same for a script; the job error of a scan says
+`cannot start the command under the file and TCP limits`.
+
 ### Stuck-claim recovery
 
 At startup the library-manager server clears every `in_progress` claim

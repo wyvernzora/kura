@@ -38,6 +38,17 @@ type CompanionInput struct {
 	RecordPath string
 }
 
+// CompanionError reports that a companion file could not be read. Its text is
+// that of the cause.
+type CompanionError struct {
+	RecordPath string
+	Inner      error
+}
+
+func (e *CompanionError) Error() string { return e.Inner.Error() }
+
+func (e *CompanionError) Unwrap() error { return e.Inner }
+
 // Build runs mediainfo + stat against the inputs and returns the
 // composed media.Record. RecordPath is the path that gets persisted in
 // series.json (typically equal to MediaPath at stage time, or a
@@ -82,7 +93,7 @@ func (b Builder) Build(ctx context.Context, in Input) (media.Record, error) {
 	for _, companion := range in.CompanionPaths {
 		size, mtime, err := statFileFacts(companion.MediaPath)
 		if err != nil {
-			return media.Record{}, err
+			return media.Record{}, &CompanionError{RecordPath: companion.RecordPath, Inner: err}
 		}
 		record.Companions = append(record.Companions, media.Companion{
 			Path:  companion.RecordPath,

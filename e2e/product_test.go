@@ -37,6 +37,7 @@ func TestProduct(t *testing.T) {
 	t.Run("MCP through Kubernetes Service authority", testMCPServiceAuthority)
 	t.Run("release to library over MCP v2", testReleaseToLibraryV2)
 	t.Run("resolve without deleted series", testResolveWithoutDeletedSeries)
+	t.Run("mediainfo limits", testProbeLimits)
 	t.Run("n8n action workflow", testN8NActionWorkflow)
 	t.Run("n8n polling trigger workflow", testN8NTriggerWorkflow)
 	t.Run("n8n MCP clients", testN8NMCPClients)

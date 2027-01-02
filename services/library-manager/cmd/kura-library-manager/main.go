@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/wyvernzora/kura/services/library-manager/internal/mediainfo"
 )
 
 const defaultConfigPath = "/etc/kura/library-manager.toml"
@@ -14,6 +16,8 @@ const defaultConfigPath = "/etc/kura/library-manager.toml"
 var errFlagAlreadyReported = errors.New("flag error already reported")
 
 func main() {
+	// Private mode in which the server starts itself to run a limited mediainfo.
+	mediainfo.RunRestricted(os.Args[1:])
 	if err := run(context.Background(), os.Args[1:], os.Getenv, os.Stdout, os.Stderr); err != nil {
 		if !errors.Is(err, errFlagAlreadyReported) {
 			fmt.Fprintln(os.Stderr, err)

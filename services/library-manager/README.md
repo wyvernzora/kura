@@ -28,6 +28,9 @@ Requirements:
 
 - Go 1.26.3 or newer.
 - `mediainfo` on `PATH`, or `metadata.mediainfo_command` set in TOML.
+- On Linux, kernel 6.7 or later with Landlock active. Without it every media
+  probe fails; see [docs/deployment.md](docs/deployment.md#limits-on-mediainfo).
+  Other systems, for development only, run `mediainfo` without limits.
 - Docker if you want the container image.
 - Lefthook if you contribute changes.
 
