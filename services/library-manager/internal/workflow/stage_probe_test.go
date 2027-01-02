@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -50,6 +51,7 @@ func TestStage_SkipsWhatWasNotProbed(t *testing.T) {
 		name, script string
 		timeout      time.Duration
 		command      string
+		err          error // of the probe, in place of a command
 		wantReason   string
 		wantExit     string
 	}{
@@ -57,6 +59,11 @@ func TestStage_SkipsWhatWasNotProbed(t *testing.T) {
 		{name: "no JSON", script: `echo untrusted-out`, wantReason: "the probe failed"},
 		{name: "timeout", script: `echo untrusted-out; exec sleep 20`, timeout: 100 * time.Millisecond, wantReason: "the probe timed out"},
 		{name: "missing command", command: "kura-no-such-mediainfo", wantReason: "the mediainfo command is missing"},
+		{
+			name:       "no limits",
+			err:        &mediainfo.RestrictionError{Inner: errors.New("untrusted-err")},
+			wantReason: "mediainfo could not be started under its file and TCP limits",
+		},
 		{name: "null media", script: `echo '{"creatingLibrary":{"name":"untrusted-out"},"media":null}'`, wantReason: noTracks},
 	} {
 		for _, shape := range []struct {
@@ -80,6 +87,9 @@ func TestStage_SkipsWhatWasNotProbed(t *testing.T) {
 				}
 				insp.probe = func(ctx context.Context, path string) (media.Info, error) {
 					if path == badSel.Resolve(inboxDir) {
+						if bad.err != nil {
+							return media.Info{}, bad.err
+						}
 						return badInspector.Inspect(ctx, path)
 					}
 					return media.Info{Resolution: "1920x1080"}, nil

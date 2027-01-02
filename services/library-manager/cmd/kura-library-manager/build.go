@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -50,6 +51,8 @@ func buildDepsAsyncIndex(
 	}
 	inspector := mediainfo.New()
 	inspector.Command = cfg.Metadata.MediaInfoCommand
+	// Other systems, used for development only, have no such limits.
+	inspector.Restrict = runtime.GOOS == "linux"
 	provider := workflow.NewProviderFactory(func() (provider.Source, error) {
 		return buildMetadataSource(getenv, cfg)
 	})

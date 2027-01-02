@@ -882,6 +882,9 @@ func probeFailureReason(err error) string {
 	if _, ok := errors.AsType[*mediainfo.MissingBinaryError](err); ok {
 		return "the mediainfo command is missing"
 	}
+	if _, ok := errors.AsType[*mediainfo.RestrictionError](err); ok {
+		return "mediainfo could not be started under its file and TCP limits"
+	}
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return "the probe timed out"

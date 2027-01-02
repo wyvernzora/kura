@@ -25,6 +25,10 @@ const (
 type Inspector struct {
 	Command string
 	Timeout time.Duration
+	// Restrict runs mediainfo under the limits of RunRestricted, without the
+	// environment of the server. It needs Linux, and an executable that calls
+	// RunRestricted first in main.
+	Restrict bool
 }
 
 // MissingBinaryError signals that the configured mediainfo executable
@@ -71,7 +75,14 @@ func (i Inspector) Inspect(ctx context.Context, path string) (media.Info, error)
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(runCtx, command, "--Output=JSON", "--", path)
+	args := []string{"--Output=JSON", "--", path}
+	if i.Restrict {
+		var err error
+		if command, args, err = restrictedCommand(path, command, args); err != nil {
+			return media.Info{}, err
+		}
+	}
+	cmd := exec.CommandContext(runCtx, command, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
@@ -83,11 +94,16 @@ func (i Inspector) Inspect(ctx context.Context, path string) (media.Info, error)
 		if errors.Is(err, exec.ErrNotFound) {
 			return media.Info{}, &MissingBinaryError{Command: command, Inner: err}
 		}
-		msg := strings.TrimSpace(stderr.String())
-		if msg != "" {
-			return media.Info{}, fmt.Errorf("mediainfo: inspect %q: %w: %s", path, err, msg)
+		exit, exited := errors.AsType[*exec.ExitError](err)
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			err = fmt.Errorf("mediainfo: inspect %q: %w: %s", path, err, msg)
+		} else {
+			err = fmt.Errorf("mediainfo: inspect %q: %w", path, err)
 		}
-		return media.Info{}, fmt.Errorf("mediainfo: inspect %q: %w", path, err)
+		if i.Restrict && (!exited || exit.ExitCode() == restrictedExit) {
+			return media.Info{}, &RestrictionError{Inner: err}
+		}
+		return media.Info{}, err
 	}
 
 	info, err := ParseJSON(output)
