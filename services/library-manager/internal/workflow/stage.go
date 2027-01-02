@@ -164,6 +164,11 @@ func stageBatch(ctx context.Context, deps Deps, in StageInput) (api.StageResult,
 		return api.StageResult{}, err
 	}
 
+	// A probe that the end of ctx cut short looks like a bad file above, so
+	// the batch may be incomplete.
+	if err := ctx.Err(); err != nil {
+		return api.StageResult{}, err
+	}
 	if err := seriesfile.SaveCAS(deps.LibRoot, model, coord.NewMutator("stage")); err != nil {
 		return api.StageResult{}, err
 	}

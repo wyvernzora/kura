@@ -4,14 +4,18 @@ post:
   description: |-
     Submit a matcher's verdict for a claimed release.
 
-    matched records ref, suppressed records that the release is to be ignored.
-    Both end the claim, so submitting again reports stale_lease.
+    Each claim takes one verdict. A second verdict of any kind with the same
+    claimToken reports stale_lease and records nothing. When the response was
+    lost, do not send the verdict again. Read the release. If it does not show
+    the verdict, the first request may still be recorded later, so wait for a
+    fresh claim. A stale_lease answer does not prove that nothing was recorded.
 
-    unmatched counts one failed attempt and keeps the lease until it expires.
-    Repeating an accepted unmatched counts another failed attempt, so do not
-    blindly retry it when the response was lost. Reaching the attempt limit
-    makes the release exhausted and ends the lease at once. An exhausted
-    release is not offered again unless an operator requeues it.
+    matched records ref, suppressed records that the release is to be ignored.
+
+    unmatched counts one failed attempt. The release cannot be claimed again
+    until the lease expires. Reaching the attempt limit makes the release
+    exhausted and ends the lease at once. An exhausted release is not offered
+    again unless an operator requeues it.
   requestBody:
     required: true
     content:
@@ -37,9 +41,9 @@ post:
       $ref: "../schemas/releases.yaml#/ReleaseNotFound"
     "409":
       description: >-
-        The claimToken is not the current one or its lease has ended
-        (stale_lease), or the release is no longer claimable (no_active_lease).
-        Nothing was recorded.
+        The claimToken is not the current one, its lease has ended or its claim
+        already took a verdict (stale_lease), or the release is no longer
+        claimable (no_active_lease). This request recorded nothing.
       content:
         application/json:
           schema:

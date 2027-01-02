@@ -38,6 +38,8 @@ go test -tags=conformance ./...
 | A claim against a catalog with nothing decided renders `precedents` as `[]`, not null | `TestClaimPrecedents_EmptyArrayWhenNothingIsDecided` |
 | A stale `claim_token` cannot submit after a newer claim | `TestAPIShape_StaleClaimTokenRejected` |
 | Repeated `unmatched` submissions exhaust after the configured max attempts | `TestAPIShape_UnmatchedExhaustsAfterMaxAttempts` |
+| Each claim takes one verdict: after an accepted `unmatched`, a second verdict of any kind with the same token is `ErrStaleLease` (`409 stale_lease` over REST) and changes nothing, and of parallel submits exactly one is accepted | `TestOneVerdict_UnmatchedConsumesTheClaim`, `TestOneVerdict_RESTReuseIsAStaleLeaseConflict`, `TestOneVerdict_ParallelSubmitsAcceptExactlyOne` |
+| After an accepted `unmatched` the release counts as leased and is not offered until the lease ends; the next claim has the next token and keeps the attempts; an unused claim is `ErrStaleLease` once its lease ends; `suppressed` ends its claim | `TestOneVerdict_UnmatchedKeepsTheCooldown` |
 | Migrations and the runtime pool land every migrated table, the goose version table, and the `match_status` enum in the configured `database.schema` and nothing in `public` | `TestConfiguredSchemaOwnsMigrationObjects` |
 | DMHY fixtures, parser output, newest-200 bound, empty-floor threshold, and transient/parse failures | `sources/dmhy` conformance suite |
 | Nyaa live fixtures, parser output, newest-window bound, empty-floor threshold, and transient failures | `sources/nyaa` conformance suite |

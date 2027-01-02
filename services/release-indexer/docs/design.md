@@ -25,7 +25,7 @@ consumer agent list matched releases with optional canonical-ref filtering.
   chunk that uses the scheduled loop's crawler instance and ingests directly.
   The client owns the cursor; the indexer persists no crawl position.
 - Queue claims are fenced by `claim_token`; stale submits must not overwrite newer
-  claims.
+  claims. Each claim takes at most one accepted verdict.
 - The indexer stores the full crawler-provided magnet link. It does not normalize,
   refresh, probe, or reassemble tracker URLs.
 
@@ -135,14 +135,24 @@ drift can replay boundary posts, which idempotent ingestion absorbs.
 ## Queue Semantics
 
 Claiming an item stamps `claimed_at`, sets `lease_expires_at`, and bumps
-`claim_token`. A matching submit must echo the current token.
+`claim_token`. A submit must echo the current token. An `unmatched` release is in one
+of three states:
+
+| State | `claimed_at` | `lease_expires_at` | Submit | Claim |
+| --- | --- | --- | --- | --- |
+| Claimable | any | null or past | `stale_lease` | offered while under the failed-attempt cap |
+| Claimed | set | in the future | accepted once | not offered |
+| Cooldown | null | in the future | `stale_lease` | not offered |
+
+Submit checks the state and records the verdict under one row lock, so of parallel
+submits with one token at most one is accepted.
 
 Submitting `matched` or `suppressed` clears the lease and makes the status terminal.
-Submitting `unmatched` increments `attempt_count` and keeps the lease in place; the
-timeout is the retry mechanic. When the configured failed-attempt cap is reached, an
-unmatched result becomes `exhausted`. Expired unmatched rows at or above the cap are
-marked exhausted before new claims are offered. Claim crashes do not increment
-`attempt_count`.
+Submitting `unmatched` increments `attempt_count` and clears `claimed_at`, but keeps the
+token and the lease: the release cools down until the lease ends, and the timeout is the
+retry mechanic. When the configured failed-attempt cap is reached, an unmatched result
+becomes `exhausted`. Expired unmatched rows at or above the cap are marked exhausted
+before new claims are offered. Claim crashes do not increment `attempt_count`.
 
 `PUT /api/releases/v1/{infohash}/status` is the operator path out of a bad or stalled
 match and is fenced by an explicit transition table:

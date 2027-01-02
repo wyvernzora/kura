@@ -113,6 +113,17 @@ consumer agent            -> gateway MCP list_releases / get_release / get_magne
 `/api/releases/v1/queue/stats.dead` counts releases retired with
 `PUT /api/releases/v1/{infohash}/status` after their torrent proved undownloadable;
 there is no way back in v1.
+`/api/releases/v1/queue/stats.leased` counts claimed releases and also releases in
+cooldown: after an accepted `unmatched` a release stays leased until its lease ends.
+
+### Upgrade and rollback of the one-verdict rule
+
+Each claim takes one verdict (see [design.md](design.md#queue-semantics)). The rule
+itself needs no migration. A process of a version without it counts every repeated
+`unmatched` as another failed attempt, also for claims that the current version has
+consumed. The rule holds fully once all those processes have stopped and the leases from
+before have ended. For a strict switch, stop the claimers, wait until `leased` is 0, then
+upgrade. A rollback needs no data change and brings the counting of repeats back.
 
 ## Backfill
 

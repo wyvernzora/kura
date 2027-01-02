@@ -392,21 +392,22 @@ func (s *Store) Submit(ctx context.Context, p store.SubmitParams) error { //noli
 
 	var currentStatus string
 	var currentToken int64
-	var leaseExpires *time.Time
+	var claimedAt, leaseExpires *time.Time
 	var attemptCount int
 	err = tx.QueryRow(ctx, `
-		SELECT match_status, claim_token, lease_expires_at, attempt_count
+		SELECT match_status, claim_token, claimed_at, lease_expires_at, attempt_count
 		FROM releases
 		WHERE infohash = $1
 		FOR UPDATE
-	`, p.Infohash).Scan(&currentStatus, &currentToken, &leaseExpires, &attemptCount)
+	`, p.Infohash).Scan(&currentStatus, &currentToken, &claimedAt, &leaseExpires, &attemptCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("submit %s: %w", p.Infohash, store.ErrNoSuchRelease)
 	}
 	if err != nil {
 		return fmt.Errorf("submit %s: load lease: %w", p.Infohash, err)
 	}
-	if currentToken != p.ClaimToken || leaseExpires == nil || !leaseExpires.After(now) {
+	// A null claimed_at under a live lease is a cooldown: the claim took its verdict.
+	if currentToken != p.ClaimToken || claimedAt == nil || leaseExpires == nil || !leaseExpires.After(now) {
 		return fmt.Errorf("submit %s: %w", p.Infohash, store.ErrStaleLease)
 	}
 	if currentStatus != "unmatched" {
@@ -453,6 +454,7 @@ func (s *Store) Submit(ctx context.Context, p store.SubmitParams) error { //noli
 		_, err = tx.Exec(ctx, `
 			UPDATE releases SET
 				attempt_count = $2,
+				claimed_at = NULL,
 				updated_at = $3
 			WHERE infohash = $1
 		`, p.Infohash, newAttemptCount, now)
